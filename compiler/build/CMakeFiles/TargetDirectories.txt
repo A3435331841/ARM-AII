@@ -1,0 +1,3 @@
+/mnt/c/users/34353/desktop/arm_xjx/compiler/build/CMakeFiles/compiler.dir
+/mnt/c/users/34353/desktop/arm_xjx/compiler/build/CMakeFiles/edit_cache.dir
+/mnt/c/users/34353/desktop/arm_xjx/compiler/build/CMakeFiles/rebuild_cache.dir

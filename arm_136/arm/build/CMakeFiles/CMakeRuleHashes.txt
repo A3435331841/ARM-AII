@@ -1,0 +1,3 @@
+# Hashes of file build rules.
+7c0340bd1c4c3830204d0e6ed24349b2 CMakeFiles/sysy_runtime
+4c18ed48f92a95313bbe8e9abf1fa06b libsysy_runtime.a

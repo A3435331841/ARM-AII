@@ -1,0 +1,10 @@
+case,case_name,mode_key,run_index,run_ms,returncode,ok,status
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-1-01.sy,h-1-01,ours,1,55480.12767999899,0,True,ok
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-1-01.sy,h-1-01,o2,1,22660.42641799868,0,True,ok
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-1-01.sy,h-1-01,o3,1,22130.539328005398,0,True,ok
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-1-02.sy,h-1-02,ours,1,4536.889472998155,0,True,ok
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-1-02.sy,h-1-02,o2,1,1923.2884090015432,0,True,ok
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-1-02.sy,h-1-02,o3,1,1957.1335069995257,0,True,ok
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-1-03.sy,h-1-03,ours,1,24908.9607470014,0,True,ok
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-1-03.sy,h-1-03,o2,1,10285.149562005245,0,True,ok
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-1-03.sy,h-1-03,o3,1,10243.488565000007,0,True,ok

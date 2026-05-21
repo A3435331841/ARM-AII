@@ -1,0 +1,10 @@
+case=01_mm1
+input=N128_synthetic_A0_B1
+repetitions=5
+selection=min_runtime
+old_sycc_O1_best_us=167587
+new_sycc_O1_best_us=121943
+gcc_O2_best_us=65661
+new_vs_old_speedup_percent=27.24
+score_vs_gcc_O2=53.85
+note=local qemu reference only; not an official contest score

@@ -1,0 +1,10 @@
+case,case_name,mode,mode_key,compile_ms,link_ms,run_ms,repeat,returncode,ok,status,asm_path,asm_artifact_path,raw_run_ms,stderr
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-1-01.sy,h-1-01,O1,ours,19.579928994062357,60.529214002599474,59322.71638499515,1,0,False,mismatch,/tmp/tmpn2h1jdpa/h-1-01_ours.s,,[59322.716],
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-1-01.sy,h-1-01,O2,o2,237.67278500599787,70.10452399845235,25252.347562003706,1,0,True,ok,/tmp/tmpn2h1jdpa/h-1-01_o2.s,,[25252.348],
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-1-01.sy,h-1-01,O3,o3,320.9739610028919,80.58211499883328,25521.048647999123,1,0,True,ok,/tmp/tmpn2h1jdpa/h-1-01_o3.s,,[25521.049],
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-1-02.sy,h-1-02,O1,ours,42.71744700236013,143.0384179984685,5578.755524998996,1,0,False,mismatch,/tmp/tmpn2h1jdpa/h-1-02_ours.s,,[5578.756],
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-1-02.sy,h-1-02,O2,o2,175.37824800092494,84.86642299976666,2338.0656340013957,1,0,True,ok,/tmp/tmpn2h1jdpa/h-1-02_o2.s,,[2338.066],
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-1-02.sy,h-1-02,O3,o3,140.89282900386024,100.13127000274835,2290.9270039963303,1,0,True,ok,/tmp/tmpn2h1jdpa/h-1-02_o3.s,,[2290.927],
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-1-03.sy,h-1-03,O1,ours,53.96519700298086,79.42261199787026,27150.817032001214,1,0,False,mismatch,/tmp/tmpn2h1jdpa/h-1-03_ours.s,,[27150.817],
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-1-03.sy,h-1-03,O2,o2,177.5524589975248,79.88527300040005,10506.544547002704,1,0,True,ok,/tmp/tmpn2h1jdpa/h-1-03_o2.s,,[10506.545],
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-1-03.sy,h-1-03,O3,o3,139.91279299807502,53.21873800130561,10651.340566000727,1,0,True,ok,/tmp/tmpn2h1jdpa/h-1-03_o3.s,,[10651.341],

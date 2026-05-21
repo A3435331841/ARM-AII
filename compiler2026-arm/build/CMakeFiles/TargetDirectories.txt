@@ -1,0 +1,6 @@
+/mnt/c/Users/34353/Desktop/arm_xjx/compiler2026-arm/build/CMakeFiles/compiler_core.dir
+/mnt/c/Users/34353/Desktop/arm_xjx/compiler2026-arm/build/CMakeFiles/compiler.dir
+/mnt/c/Users/34353/Desktop/arm_xjx/compiler2026-arm/build/CMakeFiles/compiler_internal_tests.dir
+/mnt/c/Users/34353/Desktop/arm_xjx/compiler2026-arm/build/CMakeFiles/compiler_additional_pass_tests.dir
+/mnt/c/Users/34353/Desktop/arm_xjx/compiler2026-arm/build/CMakeFiles/edit_cache.dir
+/mnt/c/Users/34353/Desktop/arm_xjx/compiler2026-arm/build/CMakeFiles/rebuild_cache.dir

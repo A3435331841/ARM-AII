@@ -1,0 +1,4 @@
+case,ours_mode,ours_mean_ms,o2_mean_ms,o3_mean_ms,score_vs_o2,score_vs_o3,gap_vs_o2_ms,gap_vs_o3_ms,worst_gap_ms,ours_ok,o2_ok,o3_ok,ours_asm,o2_asm,o3_asm,baseline_source
+h-1-01,O1,59322.71638499515,25252.347562003706,25521.048647999123,,,,,0.0,False,True,True,,,,
+h-1-02,O1,5578.755524998996,2338.0656340013957,2290.9270039963303,,,,,0.0,False,True,True,,,,
+h-1-03,O1,27150.817032001214,10506.544547002704,10651.340566000727,,,,,0.0,False,True,True,,,,

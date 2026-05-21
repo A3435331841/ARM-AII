@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>SysY 编译器架构蓝图</title>
+<style>
+  :root {
+    --fg: #1a1a2e; --bg: #f8f9fa;
+    --front: #e74c3c; --hir: #3498db; --opt: #2ecc71;
+    --lir: #9b59b6; --asm: #e67e22; --info: #95a5a6;
+    --card-bg: #ffffff; --border: #dee2e6;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--fg); line-height: 1.6; padding: 20px; }
+  h1 { text-align: center; margin: 20px 0 8px; font-size: 2em; }
+  .subtitle { text-align: center; color: #666; margin-bottom: 30px; }
+
+  /* Pipeline */
+  .pipeline { display: flex; align-items: center; justify-content: center; gap: 0; margin: 30px 0; flex-wrap: wrap; }
+  .pipe-stage { padding: 16px 22px; border-radius: 10px; color: #fff; text-align: center; min-width: 100px; font-weight: 600; font-size: 0.95em; }
+  .pipe-arrow { font-size: 1.5em; color: #999; padding: 0 4px; }
+  .pipe-front { background: var(--front); } .pipe-hir { background: var(--hir); }
+  .pipe-opt  { background: var(--opt); } .pipe-lir { background: var(--lir); }
+  .pipe-asm  { background: var(--asm); }
+
+  .pipe-sub { display: flex; gap: 6px; margin-top: 8px; justify-content: center; font-weight: 400; font-size: 0.8em; opacity: 0.9; flex-wrap: wrap; }
+  .pipe-sub span { background: rgba(255,255,255,0.2); padding: 2px 8px; border-radius: 4px; }
+
+  /* Sections */
+  .section { background: var(--card-bg); border-radius: 12px; padding: 24px; margin: 24px 0; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .section h2 { font-size: 1.4em; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 3px solid var(--border); }
+  .section h2 .tag { font-size: 0.6em; padding: 2px 10px; border-radius: 12px; color: #fff; margin-left: 10px; vertical-align: middle; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+
+  .info-box { background: #f0f4f8; border-radius: 8px; padding: 14px; border-left: 4px solid var(--info); }
+  .info-box h4 { margin-bottom: 6px; font-size: 0.9em; color: #555; }
+  .info-box ul { list-style: none; font-size: 0.9em; }
+  .info-box li { padding: 2px 0; }
+  .info-box li::before { content: "• "; color: var(--info); }
+
+  .pass-cat { background: #f8f9fa; border-radius: 8px; padding: 14px; border-left: 4px solid var(--opt); margin-bottom: 12px; }
+  .pass-cat h4 { color: #2ecc71; font-size: 0.95em; }
+  .pass-cat .deps { font-size: 0.8em; color: #888; margin: 4px 0; }
+  .pass-cat ul { font-size: 0.85em; padding-left: 18px; color: #555; }
+
+  .struct-box { background: #fff3e0; border-radius: 8px; padding: 14px; border-left: 4px solid var(--asm); }
+  .struct-box h4 { color: #e67e22; }
+  .struct-box code { background: #fff; padding: 1px 5px; border-radius: 3px; font-size: 0.9em; }
+
+  .flow-table { width: 100%; border-collapse: collapse; font-size: 0.85em; }
+  .flow-table th { background: #f0f4f8; padding: 8px 12px; text-align: left; border-bottom: 2px solid var(--border); }
+  .flow-table td { padding: 8px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .flow-table tr:hover td { background: #f8f9fa; }
+
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 0.8em; font-weight: 600; color: #fff; }
+  .badge-r { background: var(--front); } .badge-b { background: var(--hir); }
+  .badge-g { background: var(--opt); } .badge-p { background: var(--lir); } .badge-o { background: var(--asm); }
+
+  .orchestration { position: relative; padding-left: 24px; }
+  .orchestration .line { position: absolute; left: 8px; top: 0; bottom: 0; width: 2px; background: #ddd; }
+  .orchestration .step { position: relative; padding: 6px 0 6px 16px; }
+  .orchestration .step::before { content: ""; position: absolute; left: -18px; top: 12px; width: 10px; height: 10px; border-radius: 50%; background: var(--opt); border: 2px solid #fff; }
+  .orchestration .step.module::before { background: var(--front); }
+  .orchestration .step .desc { font-size: 0.8em; color: #666; margin-top: 2px; }
+  .orchestration .step .dep { font-size: 0.75em; color: #999; }
+
+  .dep-graph { display: flex; flex-direction: column; gap: 4px; font-size: 0.85em; }
+  .dep-row { display: flex; align-items: center; gap: 6px; }
+  .dep-row .box { padding: 4px 10px; border-radius: 6px; color: #fff; font-size: 0.85em; white-space: nowrap; }
+  .dep-arrow { color: #999; font-size: 0.9em; }
+
+  @media (max-width: 800px) { .two-col, .three-col { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<h1>🧊 SysY 编译器架构蓝图</h1>
+<p class="subtitle">完整的编译管道 · IR 层级 · 优化 Pass 分类 · 数据流依赖</p>
+
+<!-- ==================== PIPELINE ==================== -->
+<div class="pipeline">
+  <div class="pipe-stage pipe-front">前端<br><small>frontend/</small><div class="pipe-sub"><span>词法</span><span>语法</span><span>语义</span></div></div>
+  <div class="pipe-arrow">→</div>
+  <div class="pipe-stage pipe-hir">HIR 构建<br><small>hir/</small><div class="pipe-sub"><span>Builder</span></div></div>
+  <div class="pipe-arrow">→</div>
+  <div class="pipe-stage pipe-opt">优化<br><small>opt/</small><div class="pipe-sub"><span>Mem2Reg</span><span>标量</span><span>循环</span></div></div>
+  <div class="pipe-arrow">→</div>
+  <div class="pipe-stage pipe-lir">代码生成<br><small>lir/</small><div class="pipe-sub"><span>指令选择</span><span>栈管理</span></div></div>
+  <div class="pipe-arrow">→</div>
+  <div class="pipe-stage pipe-asm">汇编发射<br><small>lir/</small><div class="pipe-sub"><span>emitModule</span></div></div>
+</div>
+
+<!-- ==================== 1. IR LEVELS ==================== -->
+<div class="section">
+<h2>1️⃣ 各层级 IR 数据结构</h2>
+<div class="three-col">
+
+<div class="struct-box">
+<h4><span class="badge badge-r">AST</span> frontend/ast.h</h4>
+<p style="font-size:0.85em;margin:6px 0">源语言结构树，保留原始语义</p>
+<ul style="font-size:0.85em;padding-left:16px">
+  <li><code>CompUnit</code> — 编译单元（全局变量 + 函数）</li>
+  <li><code>FuncDef / VarDecl</code> — 函数 / 变量声明</li>
+  <li><code>Expr (BinaryExpr, FuncCall, IntLit…)</code> — 表达式</li>
+  <li><code>Stmt (Block, If, While, Return…)</code> — 语句</li>
+  <li>携带 <code>common::Type</code>（含数组维度）</li>
+</ul>
+<p style="font-size:0.8em;color:#999;margin-top:6px">✅ 前端产出，语义分析后 Type/Const 已标定</p>
+</div>
+
+<div class="struct-box">
+<h4><span class="badge badge-b">HIR</span> hir/hir.h</h4>
+<p style="font-size:0.85em;margin:6px 0">SSA 风格三地址码，基本块控制流</p>
+<ul style="font-size:0.85em;padding-left:16px">
+  <li><code>Module → Function[]</code></li>
+  <li><code>Function → BasicBlock[]</code> + 参数 + Alloca</li>
+  <li><code>BasicBlock</code> — label + <code>Instr[]</code> + trueBranch/falseBranch</li>
+  <li><code>Instr</code> — Op + dest + args[] + type + imm + label</li>
+  <li>32 种 Op（算术、比较、内存、控制流、Phi、Select）</li>
+</ul>
+<p style="font-size:0.8em;color:#999;margin-top:6px">🔁 所有优化均在此层操作</p>
+</div>
+
+<div class="struct-box">
+<h4><span class="badge badge-p">LIR</span> lir/arm.h</h4>
+<p style="font-size:0.85em;margin:6px 0">ARM64 指令，目标机器相关</p>
+<ul style="font-size:0.85em;padding-left:16px">
+  <li><code>ArmModule → ArmFunc[]</code> + 全局数据</li>
+  <li><code>ArmFunc → ArmBlock[]</code> + stackSize + savedRegs</li>
+  <li><code>ArmBlock</code> — label + <code>ArmInstr[]</code></li>
+  <li><code>ArmInstr</code> — ArmOp + dest + srcs[] + imm</li>
+  <li>~50 种 ArmOp（含 NEON SIMD）</li>
+</ul>
+<p style="font-size:0.8em;color:#999;margin-top:6px">🎯 指令选择后进入此层，之后只做寄存器分配 + 发射</p>
+</div>
+
+</div>
+</div>
+
+<!-- ==================== 2. PIPELINE DETAIL ==================== -->
+<div class="section">
+<h2>2️⃣ 各阶段详细拆解</h2>
+
+<!-- Stage 1: Frontend -->
+<div class="pass-cat" style="border-left-color:var(--front);margin-top:0">
+<h4 style="color:var(--front)">阶段一：前端 — 源文件 → AST</h4>
+<div class="two-col" style="margin-top:8px">
+<div class="info-box" style="border-left-color:var(--front)">
+<h4>📥 输入</h4>
+<ul><li>.sy 源文本（SysY 语言）</li></ul>
+<h4 style="margin-top:8px">📤 输出</h4>
+<ul><li><code>ast::CompUnit</code> — AST 根节点</li></ul>
+</div>
+<div class="info-box" style="border-left-color:var(--front)">
+<h4>⚙️ 子阶段</h4>
+<ul>
+  <li><b>词法分析</b> lexer: 字符流 → Token 流</li>
+  <li><b>语法分析</b> parser: Token → AST（递归下降）</li>
+  <li><b>语义分析</b> sema: 类型检查 + 符号表 + 常量折叠</li>
+</ul>
+<h4 style="margin-top:8px">🧬 附加信息</h4>
+<ul>
+  <li>每个 Expr 已标注 <code>type</code>（PrimType + dims）</li>
+  <li>常量表达式已求值（<code>isConst = true</code>）</li>
+</ul>
+</div>
+</div>
+</div>
+
+<!-- Stage 2: HIR Builder -->
+<div class="pass-cat" style="border-left-color:var(--hir)">
+<h4 style="color:var(--hir)">阶段二：HIR 构建 — AST → HIR Module</h4>
+<div class="two-col" style="margin-top:8px">
+<div class="info-box" style="border-left-color:var(--hir)">
+<h4>📥 输入</h4>
+<ul><li><code>ast::CompUnit</code></li></ul>
+<h4 style="margin-top:8px">📤 输出</h4>
+<ul>
+  <li><code>hir::Module</code> — 全局 IR</li>
+  <li>每个 FuncDef → <code>hir::Function</code></li>
+</ul>
+</div>
+<div class="info-box" style="border-left-color:var(--hir)">
+<h4>⚙️ 构建器逻辑</h4>
+<ul>
+  <li>为每个变量分配虚拟寄存器</li>
+  <li>表达式生成 SSA 指令序列</li>
+  <li>控制流（if/while/break/continue）生成基本块 + 分支</li>
+  <li>短路求值（&& / ||）生成条件链</li>
+</ul>
+<h4 style="margin-top:8px">🔒 不变量</h4>
+<ul>
+  <li>每个基本块以终结指令结尾（Br/CondBr/Ret）</li>
+  <li>变量地址用 Alloca 分配（尚未提升到 SSA）</li>
+  <li>所有操作数均为虚拟寄存器编号</li>
+</ul>
+</div>
+</div>
+</div>
+
+<!-- Stage 3: Optimization -->
+<div class="pass-cat" style="border-left-color:var(--opt)">
+<h4 style="color:var(--opt)">阶段三：优化 — HIR → (分析) → HIR</h4>
+<p style="font-size:0.85em;margin:4px 0 8px;color:#666">这是编译器的核心，占 ~8500 行。所有 Pass 操作于 <code>hir::Function</code> 级别。</p>
+
+<div class="two-col">
+
+<div>
+<h4 style="font-size:0.9em;margin-bottom:6px;color:#555">📊 分析基础设施</h4>
+<table class="flow-table">
+  <tr><th>分析</th><th>产出结构</th><th>使用方</th></tr>
+  <tr><td>CFG 构建</td><td><code>successors/predecessors</code></td><td>几乎所有 Pass</td></tr>
+  <tr><td>支配树</td><td><code>dominators/idom/frontier</code></td><td>Mem2Reg, LICM, 循环检测</td></tr>
+  <tr><td>循环检测</td><td><code>LoopDescriptor（header/preheader/latch/body）</code></td><td>LICM, 展开, 融合, GEP 削减</td></tr>
+  <tr><td>SCEV 预览</td><td><code>AffineExprLite（iv_coeff + const_offset）</code></td><td>GEP 线性削减</td></tr>
+  <tr><td>定值查找</td><td><code>findRegDef</code>（扫描指令定义）</td><td>常量折叠, CSE, DCE</td></tr>
+  <tr><td>使用计数</td><td><code>useCount 映射</code></td><td>DCE, Phi 消除</td></tr>
+  <tr><td>循环不变性</td><td><code>regAvailableBeforeLoop</code></td><td>LICM, GEP 削减</td></tr>
+  <tr><td>常量提取</td><td><code>getConstIntImm</code></td><td>常量折叠, 强度削减</td></tr>
+</table>
+</div>
+
+<div>
+<h4 style="font-size:0.9em;margin-bottom:6px;color:#555">⚡ 变换 Pass</h4>
+<table class="flow-table">
+  <tr><th>Pass 类别</th><th>核心函数</th><th>依赖分析</th></tr>
+  <tr><td><b>Mem2Reg</b></td><td>promoteSingleBlockAllocas<br>promoteDominatedSingleStoreAllocas<br>promoteSimpleLoopHeaderPhiAllocas<br>promoteAcyclicScalarAllocas<br>insertMergePointPhiNodes</td><td>CFG + 支配 + 循环</td></tr>
+  <tr><td><b>Phi 处理</b></td><td>simplifyTrivialPhiNodes<br>eliminateDeadPhiNodes<br>lowerPhiNodesToCopies</td><td>使用计数, 标签映射</td></tr>
+  <tr><td><b>标量优化</b></td><td>simplifyBlockLocalScalarComputations<br>eliminateDeadScalarComputations<br>combineShiftRemAdds<br>splitBlockLocalRmwGepAddresses</td><td>块内常量映射, 全局使用计数</td></tr>
+  <tr><td><b>复制传播</b></td><td>simplifyCopyChains</td><td>块内替换 + 全局使用</td></tr>
+  <tr><td><b>CFG 简化</b></td><td>pruneUnreachableBlocks<br>collapseTrivialBranchOnlyBlocks<br>collapseSelfLoopTrampolineBlocks</td><td>CFG + 支配（循环排除）</td></tr>
+  <tr><td><b>LICM</b></td><td>hoistLoopInvariantGlobalAddrs<br>hoistSimpleLoopInvariantComputations</td><td>CFG + 支配 + 循环 + 不变性</td></tr>
+  <tr><td><b>循环变换</b></td><td>reduceLinearLoopGeps<br>fuseAdjacentSameBoundSimpleLoops<br>recognizeZeroFillLoops 等</td><td>CFG + 支配 + 循环 +  SCEV</td></tr>
+  <tr><td><b>内联</b></td><td>inlineTinyHelpers<br>inlineBitLoopFastPaths<br>rewriteSelfTailRecursions</td><td>扫描 + 递归调用检测</td></tr>
+  <tr><td><b>常量表</b></td><td>staticizeLocalConstTables</td><td>CFG + 支配 + 循环 + 符号模拟</td></tr>
+  <tr><td><b>特殊模式</b></td><td>rewriteStateStepModLoops<br>rewriteRecursiveModMulHelpers<br>rewriteBitLoopHelpers</td><td>复杂模式匹配（结构 + 寄存器流）</td></tr>
+</table>
+</div>
+</div>
+</div>
+
+<!-- Stage 4: Codegen -->
+<div class="pass-cat" style="border-left-color:var(--lir)">
+<h4 style="color:var(--lir)">阶段四：代码生成 — HIR → ARM IR</h4>
+<div class="two-col" style="margin-top:8px">
+<div class="info-box" style="border-left-color:var(--lir)">
+<h4>📥 输入</h4>
+<ul>
+  <li>优化后的 <code>hir::Module</code>（Phi 已 Lower → Copy）</li>
+  <li><code>optimize</code> 布尔标志（用于浮点优化）</li>
+</ul>
+<h4 style="margin-top:8px">📤 输出</h4>
+<ul>
+  <li><code>arm::ArmModule</code> — ARM64 指令级 IR</li>
+</ul>
+</div>
+<div class="info-box" style="border-left-color:var(--lir)">
+<h4>⚙️ CodeGen 内部结构</h4>
+<ul>
+  <li><b>栈帧管理</b> — 每个虚拟寄存器分配 8 字节栈槽</li>
+  <li><b>参数处理</b> — x0-x7 + 栈传参，含浮点扩展寄存器</li>
+  <li><b>指令选择</b> — 每类 HIR Op 映射到 ARM 指令模式</li>
+  <li><b>特殊优化</b> — 常量除法优化（HotConstDivKind）、乘加融合</li>
+</ul>
+<h4 style="margin-top:8px">⚠️ 缺失</h4>
+<ul>
+  <li><b>寄存器分配</b> — 目前全部栈溢出，无图着色/线性扫描</li>
+  <li><b>窥孔优化</b> — 可在 ArmInstr[] 上做局部模式替换</li>
+</ul>
+</div>
+</div>
+</div>
+
+<!-- Stage 5: Asm Emitter -->
+<div class="pass-cat" style="border-left-color:var(--asm)">
+<h4 style="color:var(--asm)">阶段五：汇编发射 — ARM IR → .s 文本</h4>
+<div class="two-col" style="margin-top:8px">
+<div class="info-box" style="border-left-color:var(--asm)">
+<h4>📥 输入</h4>
+<ul><li><code>arm::ArmModule</code></li></ul>
+<h4 style="margin-top:8px">📤 输出</h4>
+<ul><li><code>.s</code> 汇编文本文件</li></ul>
+</div>
+<div class="info-box" style="border-left-color:var(--asm)">
+<h4>⚙️ 逻辑</h4>
+<ul>
+  <li>.text 段：函数 + 基本块标签 → 指令序列</li>
+  <li>.data 段：已初始化全局变量</li>
+  <li>.bss 段：零初始化全局变量</li>
+  <li>.rodata 段：字符串常量</li>
+  <li>栈帧布局：保存寄存器 → Alloca 区域 → 溢出区域</li>
+</ul>
+</div>
+</div>
+</div>
+
+</div>
+
+<!-- ==================== 3. PASS ORCHESTRATION ==================== -->
+<div class="section">
+<h2>3️⃣ runO1() Pass 编排顺序与依赖</h2>
+
+<div class="two-col">
+
+<div>
+<h4 style="font-size:0.9em;margin-bottom:8px">📋 执行流水线</h4>
+<div class="orchestration">
+<div class="line"></div>
+
+<div class="step module"><b>前置全局分析</b><span class="badge badge-r" style="margin-left:8px">Module</span>
+<div class="desc">collectBitLoopHelperKinds — 扫描所有函数识别位循环辅助函数</div>
+</div>
+
+<div class="step module"><b>全局变换</b><span class="badge badge-r" style="margin-left:8px">Module</span>
+<div class="desc">rewriteBitLoopHelpers → inlineBitLoopFastPaths → rewriteSelfTailRecursions → inlineSelfTailRecHelperCalls → inlineTinyHelpers → staticizeLocalConstTables</div>
+</div>
+
+<hr style="margin:6px 0;border:none;border-top:1px dashed #ddd">
+
+<div class="step"><b>① Mem2Reg 提升</b>
+<div class="desc">promoteReadOnlyArrayParamBaseLoads → promoteSingleBlockAllocas → promoteDominatedSingleStoreAllocas → promoteSimpleLoopHeaderPhiAllocas → promoteAcyclicScalarAllocas → insertMergePointPhiNodes</div>
+<div class="dep">依赖: CFG + 支配树 + 循环检测</div>
+</div>
+
+<div class="step"><b>② Phi 清理</b>
+<div class="desc">simplifyTrivialPhiNodes → eliminateDeadPhiNodes</div>
+</div>
+
+<div class="step"><b>③ LICM（第1轮）</b>
+<div class="desc">hoistLoopInvariantGlobalAddrs</div>
+<div class="dep">依赖: CFG + 支配 + 循环</div>
+</div>
+
+<div class="step"><b>④ 块内常量折叠</b>
+<div class="desc">内联块常量传播（int/float const tracking + 代数化简 + CondBr 折叠）</div>
+</div>
+
+<div class="step"><b>⑤ 循环识别 + 零填充</b>
+<div class="desc">recognizeZeroFillLoops → recognizeFixedTripBytePatternFillLoops → recognizeDynamicZeroFillLoops → recognizeMemoryIndexDynamicZeroFillLoops</div>
+<div class="dep">依赖: canonical loop matching (guard + header + body 模式)</div>
+</div>
+
+<div class="step"><b>⑥ 循环融合</b>
+<div class="desc">fuseAdjacentSameBoundSimpleLoops（最多 4 轮）</div>
+<div class="dep">依赖: loop guard matching + 内存独立检查</div>
+</div>
+
+<div class="step"><b>⑦ GEP 强度削减</b>
+<div class="desc">reduceLinearLoopGeps（最多 8 轮）</div>
+<div class="dep">依赖: canonical loop + AffineExprLite + 循环不变性</div>
+</div>
+
+<div class="step"><b>⑧ CFG 清理</b>
+<div class="desc">pruneUnreachableBlocks</div>
+</div>
+
+<div class="step"><b>⑨ LICM（第2轮）</b>
+<div class="desc">hoistSimpleLoopInvariantComputations → 内存循环识别 → 融合 → 裁剪 → GEP再降低</div>
+</div>
+
+<div class="step"><b>⑩ CFG 简化</b>
+<div class="desc">collapseTrivialBranchOnlyBlocks → collapseSelfLoopTrampolineBlocks → pruneUnreachableBlocks</div>
+</div>
+
+<div class="step"><b>⑪ 标量优化</b>
+<div class="desc">combineShiftRemAdds → promoteLoopLocalRmwAccumulators → simplifyBlockLocalScalarComputations → splitBlockLocalRmwGepAddresses</div>
+</div>
+
+<div class="step"><b>⑫ 复制传播 + DCE</b>
+<div class="desc">simplifyCopyChains → eliminateDeadScalarComputations</div>
+</div>
+
+<hr style="margin:6px 0;border:none;border-top:1px dashed #ddd">
+
+<div class="step module"><b>后置全局变换</b><span class="badge badge-r" style="margin-left:8px">Module</span>
+<div class="desc">rewriteStateStepModLoops → rewriteRecursiveModMulHelpers</div>
+</div>
+
+</div>
+</div>
+
+<div>
+<h4 style="font-size:0.9em;margin-bottom:8px">🔗 Pass 依赖关系图谱</h4>
+<div class="dep-graph">
+
+<div class="dep-row"><span class="box" style="background:var(--hir)">CFG构建</span><span class="dep-arrow">→</span><span class="box" style="background:var(--opt)">支配树</span><span class="dep-arrow">→</span><span class="box" style="background:var(--opt)">循环检测</span></div>
+<div class="dep-row" style="margin-left:130px"><span class="dep-arrow">↕</span></div>
+<div class="dep-row" style="margin-left:130px"><span class="box" style="background:#aaa">SCEV分析</span></div>
+
+<div class="dep-row" style="margin-top:6px"><span class="box" style="background:#27ae60">Mem2Reg</span><span class="dep-arrow" style="color:#27ae60">←</span><span class="box" style="background:var(--opt)">支配树</span><span class="dep-arrow" style="color:#27ae60">←</span><span class="box" style="background:var(--opt)">循环结构</span></div>
+<div class="dep-row"><span class="box" style="background:#27ae60">LICM</span><span class="dep-arrow" style="color:#27ae60">←</span><span class="box" style="background:var(--opt)">支配树</span><span class="dep-arrow" style="color:#27ae60">←</span><span class="box" style="background:var(--opt)">循环</span><span class="dep-arrow" style="color:#27ae60">←</span><span class="box" style="background:#aaa">不变性</span></div>
+<div class="dep-row"><span class="box" style="background:#27ae60">循环融合</span><span class="dep-arrow" style="color:#27ae60">←</span><span class="box" style="background:#aaa">loop guard</span><span class="dep-arrow" style="color:#27ae60">←</span><span class="box" style="background:#aaa">内存独立</span></div>
+<div class="dep-row"><span class="box" style="background:#27ae60">GEP削减</span><span class="dep-arrow" style="color:#27ae60">←</span><span class="box" style="background:var(--opt)">循环</span><span class="dep-arrow" style="color:#27ae60">←</span><span class="box" style="background:#aaa">AffineExpr</span></div>
+<div class="dep-row"><span class="box" style="background:#27ae60">零填充识别</span><span class="dep-arrow" style="color:#27ae60">←</span><span class="box" style="background:#aaa">loop guard</span></div>
+<div class="dep-row"><span class="box" style="background:#27ae60">常量表静态化</span><span class="dep-arrow" style="color:#27ae60">←</span><span class="box" style="background:var(--opt)">循环</span><span class="dep-arrow" style="color:#27ae60">←</span><span class="box" style="background:#aaa">符号模拟</span></div>
+<div class="dep-row"><span class="box" style="background:#27ae60">分支折叠</span><span class="dep-arrow" style="color:#27ae60">←</span><span class="box" style="background:var(--opt)">支配(排除)</span></div>
+
+<div class="dep-row" style="margin-top:6px"><span class="box" style="background:#e67e22">标量优化/CSE</span><span class="dep-arrow" style="color:#e67e22">←</span><span class="box" style="background:#aaa">块内常量映射</span></div>
+<div class="dep-row"><span class="box" style="background:#e67e22">DCE</span><span class="dep-arrow" style="color:#e67e22">←</span><span class="box" style="background:#aaa">全局使用计数</span></div>
+<div class="dep-row"><span class="box" style="background:#e67e22">复制传播</span><span class="dep-arrow" style="color:#e67e22">←</span><span class="box" style="background:#aaa">块内替换</span></div>
+<div class="dep-row"><span class="box" style="background:#e67e22">Phi简化</span><span class="dep-arrow" style="color:#e67e22">←</span><span class="box" style="background:#aaa">定值查找</span></div>
+<div class="dep-row"><span class="box" style="background:#e67e22">Phi Lower</span><span class="dep-arrow" style="color:#e67e22">←</span><span class="box" style="background:#aaa">标签映射</span></div>
+
+</div>
+
+<h4 style="font-size:0.9em;margin:12px 0 6px">⚠️ 关键架构问题</h4>
+<ul style="font-size:0.85em;color:#666">
+  <li>每个 Pass 调用 <code>analyzeFunctionCFG()</code> 重新计算 CFG — 无分析结果缓存</li>
+  <li>Pass 间无显式 Invalidation 追踪 — 谁改了 IR 就清空所有人的分析</li>
+  <li>大部分 Pass 以静态函数形式堆在 pass_manager.cpp 中</li>
+  <li>测试函数 (preview*) 存在但无实际单元测试</li>
+  <li>后端的寄存器分配完全缺失（全部栈溢出）</li>
+</ul>
+</div>
+
+</div>
+</div>
+
+<!-- ==================== 4. INFORMATION FLOW ==================== -->
+<div class="section">
+<h2>4️⃣ 各阶段数据流 — 保留了什么信息</h2>
+
+<table class="flow-table">
+  <tr><th>阶段</th><th>保留/传播的信息</th><th>丢弃/具体化的信息</th><th>附加的分析结果</th></tr>
+  <tr>
+    <td><b>词法 → AST</b></td>
+    <td>变量名、类型注解、维度、字面量</td>
+    <td>空白、注释、格式化</td>
+    <td>Token 位置行号</td>
+  </tr>
+  <tr>
+    <td><b>语法 → AST</b></td>
+    <td>表达式嵌套结构、语句顺序、声明作用域</td>
+    <td>具体语法（括号、分号等分隔符）</td>
+    <td>AST 树形结构</td>
+  </tr>
+  <tr>
+    <td><b>语义 → AST</b></td>
+    <td>类型标注、是否为常量、符号绑定</td>
+    <td>类型推导中间状态、符号表作用域</td>
+    <td><code>Expr::type</code>, <code>isConst</code>, 数组维度展开</td>
+  </tr>
+  <tr>
+    <td><b>HIR 构建</b></td>
+    <td>变量地址（Alloca）、控制流结构、SSA 值编号</td>
+    <td>变量名（映射为虚拟寄存器）、循环结构（分散为基本块 + 分支）</td>
+    <td>虚拟寄存器映射（locals/localTypes）, 标签名</td>
+  </tr>
+  <tr>
+    <td><b>Mem2Reg</b></td>
+    <td>SSA Phi 节点插入位置、变量提升状态</td>
+    <td>Alloca 指令（提升后被移除）、冗余存储</td>
+    <td>支配信息（阶段内使用，不传递到下一 Pass）</td>
+  </tr>
+  <tr>
+    <td><b>标量优化</b></td>
+    <td>常量折叠后的值、CSE 替换映射</td>
+    <td>冗余计算、死代码</td>
+    <td>块内常量映射（临时）</td>
+  </tr>
+  <tr>
+    <td><b>循环变换</b></td>
+    <td>循环结构识别元数据（LoopDescriptor）</td>
+    <td>GEP 地址计算（替换为 Phi + step）、冗余循环边界</td>
+    <td>AffineExpr（临时）、循环内存效应摘要</td>
+  </tr>
+  <tr>
+    <td><b>Phi Lower</b></td>
+    <td>值流信息（展开为各前驱块的 Copy）</td>
+    <td>Phi 节点（替换为 Copy 序列）</td>
+    <td>—</td>
+  </tr>
+  <tr>
+    <td><b>CFG 简化</b></td>
+    <td>基本块顺序</td>
+    <td>不可达块、跳板块</td>
+    <td>—</td>
+  </tr>
+  <tr>
+    <td><b>HIR → CodeGen</b></td>
+    <td>Op 语义、操作数关系、控制流结构、全局数据布局</td>
+    <td>虚拟寄存器（映射到栈偏移）、Phi 语义（已 Lower）</td>
+    <td>栈帧布局（vrOff: reg→stack offset）</td>
+  </tr>
+  <tr>
+    <td><b>ARM IR → 汇编</b></td>
+    <td>指令位置、标签、数据段内容</td>
+    <td>指令选择中间状态</td>
+    <td>格式化后的汇编文本字符串</td>
+  </tr>
+</table>
+</div>
+
+<!-- ==================== 5. REFACTORING PLAN ==================== -->
+<div class="section">
+<h2>5️⃣ 重构方案 — 从单体到模块化</h2>
+
+<div class="two-col">
+
+<div>
+<h4 style="font-size:0.9em;margin-bottom:8px">📂 目标文件结构</h4>
+<pre style="font-size:0.8em;background:#f5f5f5;padding:12px;border-radius:8px;overflow-x:auto">
+src/
+├── common.h
+├── main.cpp
+│
+├── frontend/              ← ✅ 不动
+│   ├── ast.h lexer.* parser.* sema.*
+│
+├── hir/                   ← 增强
+│   ├── hir.h              ← IR 定义
+│   ├── hir_builder.h/cpp  ← AST → HIR
+│   └── analysis.h/cpp     ← CFG/支配/循环分析
+│                            (从 opt/ 移入)
+│
+├── opt/                   ← 📦 拆分重点
+│   ├── pass_manager.h/cpp ← 只保留 runO1() 编排
+│   ├── mem2reg.cpp        ← Alloca → SSA
+│   ├── scalar.cpp         ← 常量折叠/CSE/DCE
+│   ├── phi_utils.cpp      ← Phi简化/消除/Lower
+│   ├── copy_propagate.cpp ← 复制链传播
+│   ├── cfg_simplify.cpp   ← 死块消除/分支折叠
+│   ├── licm.cpp           ← 循环不变外提
+│   ├── loop_analysis.cpp  ← 循环检测/SCEV
+│   ├── loop_transform.cpp ← 展开/融合/GEP削减
+│   ├── loop_fill.cpp      ← 零填充/模式填充识别
+│   ├── inline.cpp         ← 小函数/尾递归/位循环
+│   ├── const_table.cpp    ← 常量表静态化
+│   └── pattern.cpp        ← 特殊模式(bit/recur/state)
+│
+├── lir/                   ← 增强
+│   ├── arm.h              ← ARM64 指令定义
+│   ├── codegen.h/cpp      ← HIR → ARM 指令选择
+│   ├── reg_alloc.h/cpp    ← 寄存器分配(📌 待实现)
+│   └── asm_emitter.h/cpp  ← ARM IR → .s 文本
+</pre>
+</div>
+
+<div>
+<h4 style="font-size:0.9em;margin-bottom:8px">⚖️ 每条建议的权衡</h4>
+
+<div style="background:#f0f8f0;border-radius:8px;padding:12px;margin-bottom:10px;border-left:4px solid #2ecc71">
+<h4 style="font-size:0.85em;color:#27ae60">✅ 拆分 pass_manager.cpp（推荐先做）</h4>
+<p style="font-size:0.8em;color:#555">每个 Pass 独立编译单元，可单独测试、并行编译。CMake 用 GLOB 自动包含，不改构建。风险低。</p>
+<p style="font-size:0.8em;color:#999">不改任何逻辑，只做文件拆分 + include 调整。</p>
+</div>
+
+<div style="background:#f0f4f8;border-radius:8px;padding:12px;margin-bottom:10px;border-left:4px solid #3498db">
+<h4 style="font-size:0.85em;color:#3498db">🔵 抽离 CFG 分析到 hir/analysis</h4>
+<p style="font-size:0.8em;color:#555"><code>analyzeFunctionCFG()</code> 是 HIR 层的只读查询，不属于优化。放在 <code>hir/analysis.h</code> 可被 codegen 和调试复用。</p>
+<p style="font-size:0.8em;color:#999">涉及的函数: buildLabelToIndex, buildSuccessors, buildPredecessors, computeDominators, computeDominanceFrontier, findMem2RegCandidates</p>
+</div>
+
+<div style="background:#fef0f0;border-radius:8px;padding:12px;margin-bottom:10px;border-left:4px solid #e74c3c">
+<h4 style="font-size:0.85em;color:#e74c3c">🔴 寄存器分配（能力提升最大）</h4>
+<p style="font-size:0.8em;color:#555">目前全部栈溢出，每个虚拟寄存器固定 8 字节。线性扫描寄存器分配可以显著减少栈访问，对性能提升很大。</p>
+<p style="font-size:0.8em;color:#999">推荐: 线性扫描 + 图着色。在 codegen 阶段插入，作为 LIR → LIR 的变换。</p>
+</div>
+
+<div style="background:#fef8f0;border-radius:8px;padding:12px;margin-bottom:10px;border-left:4px solid #e67e22">
+<h4 style="font-size:0.85em;color:#e67e22">🟠 不要加 mir/</h4>
+<p style="font-size:0.8em;color:#555">你的 HIR 是 SSA + 基本块 + 三地址码，已经覆盖了 MIR 该做的事。所有优化直接在 HIR 上操作，再加 MIR 层只会增加指令选择复杂度和维护成本。</p>
+<p style="font-size:0.8em;color:#999">除非未来要做 VLIW 指令调度或硬件无关的窥孔优化，否则不需要 MIR。</p>
+</div>
+
+</div>
+</div>
+</div>
+
+<!-- ==================== 6. SUMMARY ==================== -->
+<div class="section">
+<h2>6️⃣ 总结</h2>
+
+<table class="flow-table">
+  <tr><th>层级</th><th>当前状态</th><th>建议措施</th><th>工作量</th></tr>
+  <tr>
+    <td><b>frontend/</b></td>
+    <td><span style="color:#2ecc71">✅ 合理</span></td>
+    <td>无需改动</td>
+    <td>—</td>
+  </tr>
+  <tr>
+    <td><b>hir/</b></td>
+    <td><span style="color:#f39c12">⚠️ 太薄</span></td>
+    <td>从 <code>opt/pass_manager.cpp</code> 抽离 CFG 分析（~300 行）到 <code>hir/analysis.h/cpp</code></td>
+    <td>小</td>
+  </tr>
+  <tr>
+    <td><b>opt/</b></td>
+    <td><span style="color:#e74c3c">🔴 单体</span></td>
+    <td>8542 行 → 拆成 10-12 个功能独立的文件</td>
+    <td>中（纯拆分，不新增逻辑）</td>
+  </tr>
+  <tr>
+    <td><b>lir/</b></td>
+    <td><span style="color:#f39c12">⚠️ 可行但缺</span></td>
+    <td>新增 <code>reg_alloc.cpp</code>；1800 行 codegen 可选拆分</td>
+    <td>大（寄存器分配是新功能）</td>
+  </tr>
+  <tr>
+    <td><b>mir/</b></td>
+    <td><span style="color:#3498db">⏸ 无需</span></td>
+    <td>不用创建。HIR 已覆盖 MIR 角色</td>
+    <td>—</td>
+  </tr>
+  <tr>
+    <td><b>⚠️ 全局</b></td>
+    <td><span style="color:#e74c3c">🔴 缺测试</span></td>
+    <td>预览函数(preview*) → 真正的单元测试</td>
+    <td>中</td>
+  </tr>
+</table>
+
+<p style="margin-top:16px;font-size:0.85em;color:#666;text-align:center">
+<b>核心原则：</b>每个 Pass 只负责一件事。分析函数是只读的，放在分析目录（<code>hir/analysis</code>）。变换函数修改 IR，每个 Pass 一个文件。编排函数决定哪个 Pass 在什么时候跑。
+</p>
+</div>
+
+</body>
+</html>

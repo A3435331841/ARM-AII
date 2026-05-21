@@ -1,0 +1,9 @@
+sycc_release_compiler=/tmp/sycc-release/compiler
+sycc_primary_opt=O1
+sycc_baseline=func_no_opt_arg
+gcc_reference=aarch64-linux-gnu-gcc
+gcc_reference_opts=O2,O3
+sysy_to_c_translator=compiler/test/sy2c.pl
+runtime_include=compiler/runtime
+runtime_archive=compiler/runtime/libsysy.a
+note=Use release sycc for archive generation to avoid diagnostic-build compiler slowdowns on very long public cases.

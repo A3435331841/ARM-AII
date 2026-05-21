@@ -1,0 +1,77 @@
+{
+  "config": {
+    "repeat": 1,
+    "modes": [
+      "ours"
+    ],
+    "compiler_args": [
+      "-O1"
+    ],
+    "timeout": 60,
+    "cases": [
+      "/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/crypto-1.sy",
+      "/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/crc1.sy"
+    ],
+    "baseline_dir": "/mnt/c/Users/34353/Desktop/arm_xjx/benchmarks/latest"
+  },
+  "scoreboard_summary": {
+    "case_count": 2,
+    "scored_vs_o2": 2,
+    "scored_vs_o3": 2,
+    "average_score_vs_o2": 69.79132996754424,
+    "average_score_vs_o3": 71.4807187310802,
+    "hotspots": [
+      {
+        "case": "crypto-1",
+        "ours_mean_ms": 416.3267800001904,
+        "o2_mean_ms": 127.31807280142675,
+        "o3_mean_ms": 146.1416004014609,
+        "score_vs_o2": 30.581283481540275,
+        "score_vs_o3": 35.10261828494291,
+        "gap_vs_o2_ms": 289.00870719876366,
+        "gap_vs_o3_ms": 270.1851795987295,
+        "worst_gap_ms": 289.00870719876366
+      }
+    ]
+  },
+  "scoreboard_rows": [
+    {
+      "case": "crc1",
+      "ours_mode": "O1",
+      "ours_mean_ms": 27.2692849998748,
+      "o2_mean_ms": 29.72389599890448,
+      "o3_mean_ms": 29.41232879893505,
+      "ours_ok": true,
+      "o2_ok": true,
+      "o3_ok": true,
+      "ours_asm": "",
+      "o2_asm": "../benchmarks/latest/asm/o2/crc1.s",
+      "o3_asm": "../benchmarks/latest/asm/o3/crc1.s",
+      "baseline_source": "/mnt/c/Users/34353/Desktop/arm_xjx/benchmarks/latest",
+      "worst_gap_ms": 0.0,
+      "score_vs_o2": 109.0013764535482,
+      "score_vs_o3": 107.85881917721748,
+      "gap_vs_o2_ms": -2.4546109990296827,
+      "gap_vs_o3_ms": -2.1430437990602513
+    },
+    {
+      "case": "crypto-1",
+      "ours_mode": "O1",
+      "ours_mean_ms": 416.3267800001904,
+      "o2_mean_ms": 127.31807280142675,
+      "o3_mean_ms": 146.1416004014609,
+      "ours_ok": true,
+      "o2_ok": true,
+      "o3_ok": true,
+      "ours_asm": "",
+      "o2_asm": "../benchmarks/latest/asm/o2/crypto-1.s",
+      "o3_asm": "../benchmarks/latest/asm/o3/crypto-1.s",
+      "baseline_source": "/mnt/c/Users/34353/Desktop/arm_xjx/benchmarks/latest",
+      "worst_gap_ms": 289.00870719876366,
+      "score_vs_o2": 30.581283481540275,
+      "score_vs_o3": 35.10261828494291,
+      "gap_vs_o2_ms": 289.00870719876366,
+      "gap_vs_o3_ms": 270.1851795987295
+    }
+  ]
+}

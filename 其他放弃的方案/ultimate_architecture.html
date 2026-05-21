@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>编译器终极架构蓝图</title>
+<style>
+  :root {
+    --fg: #1a1a2e; --bg: #f8f9fa;
+    --stage0: #e74c3c; --stage1: #3498db; --stage2: #8e44ad;
+    --stage3: #2ecc71; --stage4: #f39c12; --stage5: #9b59b6; --stage6: #e67e22;
+    --card-bg: #ffffff; --border: #dee2e6;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--fg); line-height: 1.6; padding: 20px; }
+  h1 { text-align: center; margin: 20px 0 4px; font-size: 2em; }
+  .subtitle { text-align: center; color: #666; margin-bottom: 24px; font-size: 0.95em; }
+
+  .pipeline { display: flex; align-items: center; justify-content: center; gap: 0; margin: 24px 0; flex-wrap: wrap; }
+  .pipe-stage { padding: 14px 18px; border-radius: 10px; color: #fff; text-align: center; min-width: 90px; font-weight: 600; font-size: 0.85em; }
+  .pipe-arrow { font-size: 1.3em; color: #999; padding: 0 3px; }
+  .pipe-s0 { background: var(--stage0); } .pipe-s1 { background: var(--stage1); }
+  .pipe-s2 { background: var(--stage2); } .pipe-s3 { background: var(--stage3); }
+  .pipe-s5 { background: var(--stage5); } .pipe-s6 { background: var(--stage6); }
+  .pipe-sub { display: flex; gap: 4px; margin-top: 6px; justify-content: center; font-weight: 400; font-size: 0.78em; opacity: 0.9; flex-wrap: wrap; }
+  .pipe-sub span { background: rgba(255,255,255,0.2); padding: 1px 6px; border-radius: 3px; }
+
+  .section { background: var(--card-bg); border-radius: 12px; padding: 24px; margin: 20px 0; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .section h2 { font-size: 1.3em; margin-bottom: 14px; padding-bottom: 6px; border-bottom: 3px solid var(--border); }
+  .section h2 .tag { font-size: 0.55em; padding: 2px 10px; border-radius: 12px; color: #fff; margin-left: 10px; vertical-align: middle; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+
+  .table-wrap { overflow-x: auto; }
+  .flow-table { width: 100%; border-collapse: collapse; font-size: 0.82em; }
+  .flow-table th { background: #f0f4f8; padding: 6px 10px; text-align: left; border-bottom: 2px solid var(--border); }
+  .flow-table td { padding: 6px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .flow-table tr:hover td { background: #f8f9fa; }
+
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 0.75em; font-weight: 600; color: #fff; }
+  .badge-s0 { background: var(--stage0); } .badge-s1 { background: var(--stage1); }
+  .badge-s2 { background: var(--stage2); } .badge-s3 { background: var(--stage3); }
+  .badge-s5 { background: var(--stage5); } .badge-s6 { background: var(--stage6); }
+  .badge-inv { background: #e74c3c; } .badge-gen { background: #2ecc71; }
+
+  .pass-card { background: #f8f9fa; border-radius: 8px; padding: 14px; margin-bottom: 10px; border-left: 4px solid #999; }
+  .pass-card h4 { font-size: 0.95em; }
+  .pass-card .meta { font-size: 0.78em; color: #888; margin: 3px 0; }
+  .pass-card .desc { font-size: 0.82em; color: #555; }
+  .pass-card .impact { margin-top: 4px; font-size: 0.78em; }
+  .pass-card.phase0 { border-left-color: var(--stage0); } .pass-card.phase1 { border-left-color: var(--stage1); }
+  .pass-card.phase2 { border-left-color: var(--stage2); } .pass-card.phase3 { border-left-color: var(--stage3); }
+  .pass-card.phase4 { border-left-color: var(--stage4); }
+  .pass-card.phase5 { border-left-color: var(--stage5); } .pass-card.phase6 { border-left-color: var(--stage6); }
+
+  .highlight-box { background: #fff8e1; border-radius: 8px; padding: 14px; border-left: 4px solid #f39c12; margin: 10px 0; }
+  .highlight-box h4 { color: #e67e22; margin-bottom: 4px; font-size: 0.9em; }
+
+  .orchestration { position: relative; padding-left: 24px; }
+  .orchestration .line { position: absolute; left: 8px; top: 0; bottom: 0; width: 2px; background: #ddd; }
+  .orchestration .step { position: relative; padding: 5px 0 5px 16px; }
+  .orchestration .step::before { content: ""; position: absolute; left: -18px; top: 11px; width: 10px; height: 10px; border-radius: 50%; }
+  .orchestration .step .name { font-weight: 600; font-size: 0.88em; }
+  .orchestration .step .desc { font-size: 0.78em; color: #666; margin-top: 1px; }
+  .orchestration .step .dep { font-size: 0.72em; color: #999; }
+
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 10px 0; }
+  .stat-card { background: #f8f9fa; border-radius: 8px; padding: 12px; text-align: center; }
+  .stat-card .num { font-size: 1.5em; font-weight: 700; }
+  .stat-card .lbl { font-size: 0.78em; color: #888; margin-top: 3px; }
+
+  .arch-box { background: #e8f5e9; border-radius: 8px; padding: 12px; border-left: 4px solid #2ecc71; margin-bottom: 12px; }
+  .arch-box h4 { color: #2e7d32; font-size: 0.9em; }
+  .arch-box p { font-size: 0.82em; color: #555; }
+
+  .innov-box { background: #e3f2fd; border-radius: 8px; padding: 12px; border-left: 4px solid #1565c0; margin-bottom: 12px; }
+  .innov-box h4 { color: #1565c0; font-size: 0.9em; }
+  .innov-box p { font-size: 0.82em; color: #555; }
+
+  @media (max-width: 800px) { .two-col, .three-col { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<h1>🏆 编译器终极架构设计</h1>
+<p class="subtitle">融合三者优点 + 核心创新 · 针对 Cortex-A53 优化 · 60 性能测试驱动</p>
+
+<div class="pipeline">
+  <div class="pipe-stage pipe-s0">前端<br><small>frontend/</small></div>
+  <div class="pipe-arrow">→</div>
+  <div class="pipe-stage pipe-s1">HIR 构建<br><small>hir/</small></div>
+  <div class="pipe-arrow">→</div>
+  <div class="pipe-stage pipe-s2">全局优化<br><small>opt/</small><div class="pipe-sub"><span>13轮收敛</span></div></div>
+  <div class="pipe-arrow">→</div>
+  <div class="pipe-stage pipe-s3">LLVM 化优化<br><small>opt/llvm/</small><div class="pipe-sub"><span>LoopRotate+Unroll</span></div></div>
+  <div class="pipe-arrow">→</div>
+  <div class="pipe-stage" style="background:var(--stage4)">代码生成<br><small>lir/</small><div class="pipe-sub"><span>指令选择+RA+Patch</span></div></div>
+  <div class="pipe-arrow">→</div>
+  <div class="pipe-stage pipe-s5">汇编发射<br><small>lir/</small></div>
+</div>
+
+<div class="section">
+<h2>设计理念：融合三者的最佳实践</h2>
+<div class="three-col">
+
+<div class="arch-box" style="border-left-color:#3498db">
+<h4>🔵 从你的编译器继承</h4>
+<p>已有 HIR 定义、AST→HIR 构建器、基本 CFG 分析。成熟的 5 步 Mem2Reg 提升、循环识别（forward guard matching）、GEP 强度削减。这些都是你独有的积累，不应丢弃。</p>
+</div>
+
+<div class="arch-box" style="border-left-color:#8e44ad">
+<h4>🟣 从 T2025 学习</h4>
+<p>结构化 IR 到平坦 CFG 的分层设计。Value+use_chain 的 SSA 追踪。Pass 独立文件组织。NEON 自动向量化。Matcher DSL 模式匹配。这些是值得投入的架构改进。</p>
+</div>
+
+<div class="arch-box" style="border-left-color:#e67e22">
+<h4>🟠 从 arm_136 学习</h4>
+<p>收敛循环 Pass 管理器（迭代直至收敛）。FunctionAnalysisCache 惰性分析。后端指令模式的系统性窥孔优化。但不学它的硬编码 benchmark 匹配器。</p>
+</div>
+
+</div>
+
+<div class="highlight-box">
+<h4>💡 核心创新点</h4>
+<div class="two-col">
+<ul style="font-size:0.82em;padding-left:16px">
+  <li><b>分析失效追踪器（Analysis Invalidation Tracker）</b> — 每个 Pass 标记它破坏了哪些分析，后续 Pass 按需重新计算而非每次都重跑</li>
+  <li><b>多级收敛循环</b> — 内层循环（Pass 级收敛）+ 外层循环（Stage 级收敛），比单一循环更高效</li>
+  <li><b>位运算仿真识别器</b> — 针对 SysY 无位运算的语言限制，自动检测算术实现的 _and/_xor/_not 并替换为原生指令</li>
+</ul>
+<ul style="font-size:0.82em;padding-left:16px">
+  <li><b>A53 感知指令调度</b> — 针对 Cortex-A53 的微架构特性：ldr 延迟、分支预测成本、NEON 发射槽数量</li>
+  <li><b>活性区间驱动的寄存器分配</b> — 在线性扫描基础上增加循环深度权重，将频繁使用的值优先保留在寄存器中</li>
+  <li><b>汇编级窥孔修补</b> — 在汇编文本上做模式匹配替换（合并 ldr/str 对、消除冗余 mov、生成 stp/ldp）</li>
+</ul>
+</div>
+</div>
+</div>
+
+<!-- ====== Stage 0: Frontend ====== -->
+<div class="section">
+<h2>阶段 0：前端 <span class="badge badge-s0">不变</span></h2>
+<p style="font-size:0.85em;color:#666">你现有的 frontend/ 设计良好，无需改动。</p>
+<div class="two-col">
+<div><b style="font-size:0.85em">输入：</b> <code>.sy</code> 源文件</div>
+<div><b style="font-size:0.85em">输出：</b> <code>ast::CompUnit</code>（类型已标注）</div>
+</div>
+</div>
+
+<!-- ====== Stage 1: HIR Builder Enhance ====== -->
+<div class="section">
+<h2>阶段 1：HIR 构建 <span class="badge badge-s1">增强</span></h2>
+
+<div class="pass-card phase1">
+<h4>1.1 HIR 增强：Value + UseChain</h4>
+<div class="meta">修改 hir/hir.h · 行数：+150 行</div>
+<div class="desc">
+当前 HIR 用 <code>int</code> 虚拟寄存器编号管理 SSA 值，Pass 需要扫描全局找定义/使用点。
+改为 T2025 风格的 <code>Value</code> 基类：
+<pre style="font-size:0.82em;background:#f5f5f5;padding:8px;border-radius:4px;margin-top:4px">
+struct Value {
+    int id;                    // 原来的虚拟寄存器号
+    common::Type type;
+    Instr* def;                // 定义指令
+    std::vector&lt;Instr*&gt; uses;  // 使用列表（直接追踪）
+};
+</pre>
+<b>带来的改变：</b>每个 Pass 可以直接遍历 use_chain 而不需要扫描全函数。replaceAllUsesWith() O(1) 完成。
+</div>
+<div class="impact"><span class="badge badge-gen">通用</span> 影响所有后续 Pass</div>
+</div>
+
+<div class="pass-card phase1">
+<h4>1.2 IRBuilder 扩展</h4>
+<div class="meta">新建 hir/ir_builder.h/cpp · 行数：~200 行</div>
+<div class="desc">
+从 arm_136 学来。提供 <code>IRBuilder</code> 类管理插入点（setInsertPoint），自动建立 def-use 链，统一常量创建（getConstInt/getConstFloat 去重）。解决当前散落在 hir_builder.cpp 中的内联创建逻辑。
+</div>
+<div class="impact"><span class="badge badge-gen">通用</span> 简化所有 Pass 的 IR 创建</div>
+</div>
+
+<div class="pass-card phase1">
+<h4>1.3 AST→HIR 降低增强：短路与数组</h4>
+<div class="meta">修改 hir/hir_builder.cpp · 行数：~100 行</div>
+<div class="desc">
+改进 &&/|| 短路求值的 IR 生成（当前用 phi + alloca 的方案可以保留，但优化后直接走基本块分支）。
+增加数组访问的 GEP 链式生成辅助函数。
+</div>
+</div>
+</div>
+
+<!-- ====== Stage 2: Optimization Core ====== -->
+<div class="section">
+<h2>阶段 2：优化核心引擎 <span class="badge badge-s2">核心重构</span></h2>
+<p style="font-size:0.85em;color:#666;margin-bottom:10px">将当前 8500 行的 pass_manager.cpp 拆解为独立文件，引入分析失效追踪和多级收敛循环。</p>
+
+<div class="stats-grid">
+  <div class="stat-card"><div class="num" style="color:#8e44ad">4</div><div class="lbl">IR 分析（只读）</div></div>
+  <div class="stat-card"><div class="num" style="color:#8e44ad">20</div><div class="lbl">变换 Pass</div></div>
+  <div class="stat-card"><div class="num" style="color:#8e44ad">4</div><div class="lbl">创新 Pass</div></div>
+  <div class="stat-card"><div class="num" style="color:#8e44ad">13</div><div class="lbl">收敛轮次</div></div>
+  <div class="stat-card"><div class="num" style="color:#8e44ad">∞</div><div class="lbl">轮内收敛</div></div>
+</div>
+
+<h3 style="font-size:1em;margin:14px 0 8px">2.1 分析基础设施</h3>
+
+<div class="two-col">
+
+<div class="pass-card phase2">
+<h4>CFGAnalysis + FunctionAnalysisCache</h4>
+<div class="meta">hir/analysis.h/cpp · 从 pass_manager.cpp 抽出，~300 行 → ~500 行</div>
+<div class="desc">
+从 arm_136 和 T2025 借鉴：
+<ul style="padding-left:16px;margin-top:4px">
+  <li><b>CFG 分析集：</b> succ/pred/dom/idom/domFrontier/mem2regCandidates</li>
+  <li><b>FunctionAnalysisCache：</b>惰性求值 + 失效标记。每个分析有唯一 key，cache 记录哪些分析还新鲜</li>
+  <li><b>分析失效追踪器（Innovation #1）：</b>每个 Pass 声明它"破坏了"什么分析。例如 <code>simplifyCFG</code> 声明 invalidate CFG + dominators，但不 invalidate UseCount</li>
+</ul>
+</div>
+<div class="impact"><span class="badge badge-inv">创新</span> 分析失效追踪</div>
+</div>
+
+<div class="pass-card phase2">
+<h4>其他分析模块</h4>
+<div class="meta">opt/analysis/ 目录</div>
+<div class="desc">
+<ul style="padding-left:16px;font-size:0.82em">
+  <li><b>LoopAnalysis：</b>自然循环检测（后向边）+ header/preheader/latch + LoopDescriptor</li>
+  <li><b>SCEV：</b>标量演化（induction var 的 affine 表达式）</li>
+  <li><b>UseCount：</b>寄存器使用计数（DCE 需要）</li>
+  <li><b>AliasAnalysis：</b>简单存储地址别名（load/store 优化需要）</li>
+  <li><b>RangeAnalysis：</b>整数范围推导</li>
+</ul>
+</div>
+</div>
+
+</div>
+
+<h3 style="font-size:1em;margin:14px 0 8px">2.2 变换 Pass（按阶段分组）</h3>
+
+<div class="two-col">
+
+<div>
+<h4 style="font-size:0.9em;margin-bottom:6px">阶段 A：内存→SSA 提升</h4>
+
+<div class="pass-card phase2">
+<h4>A1. promoteReadOnlyArrayParamBaseLoads</h4>
+<div class="desc">你已有，保持不变。数组参数基址加载前提到入口块。</div>
+</div>
+
+<div class="pass-card phase2">
+<h4>A2. promoteSingleBlockAllocas</h4>
+<div class="desc">你已有。单基本块内的 Alloca→SSA 提升。</div>
+</div>
+
+<div class="pass-card phase2">
+<h4>A3. promoteDominatedSingleStoreAllocas</h4>
+<div class="desc">你已有。被唯一 Store 支配的 Alloca 提升。</div>
+</div>
+
+<div class="pass-card phase2">
+<h4>A4. promoteAcyclicScalarAllocas</h4>
+<div class="desc">你已有。无环函数中全部标量 Alloca → SSA。</div>
+</div>
+
+<div class="pass-card phase2">
+<h4>A5. promoteSimpleLoopHeaderPhiAllocas</h4>
+<div class="desc">你已有。循环中的 Alloca 提升为 Phi。</div>
+</div>
+
+<div class="pass-card phase2">
+<h4>A6. insertMergePointPhiNodes</h4>
+<div class="desc">你已有。合并点的 Phi 插入。</div>
+</div>
+
+</div>
+
+<div>
+<h4 style="font-size:0.9em;margin-bottom:6px">阶段 B：Phi + CFG + 标量</h4>
+
+<div class="pass-card phase2">
+<h4>B1. simplifyTrivialPhiNodes</h4>
+<div class="desc">你已有。单值/同值 Phi → Copy。</div>
+</div>
+
+<div class="pass-card phase2">
+<h4>B2. eliminateDeadPhiNodes</h4>
+<div class="desc">你已有。无使用的 Phi → 删除。</div>
+</div>
+
+<div class="pass-card phase2">
+<h4>B3. simplifyCopyChains</h4>
+<div class="desc">你已有。a=b; c=a → c=b。</div>
+</div>
+
+<div class="pass-card phase2">
+<h4>B4. simplifyBlockLocalScalarComputations</h4>
+<div class="desc">你已有。块内常量折叠 + 代数化简 + CSE。</div>
+</div>
+
+<div class="pass-card phase2">
+<h4>B5. eliminateDeadScalarComputations</h4>
+<div class="desc">你已有。全局 DCE。</div>
+</div>
+
+<div class="pass-card phase2">
+<h4>B6. splitBlockLocalRmwGepAddresses</h4>
+<div class="desc">你已有。GEP 克隆优化。</div>
+</div>
+
+</div>
+
+</div>
+
+<h3 style="font-size:1em;margin:14px 0 8px">2.3 循环优化 Pass</h3>
+
+<div class="two-col">
+
+<div>
+
+<div class="pass-card phase2">
+<h4>C1. pruneUnreachableBlocks</h4>
+<div class="desc">你已有。从 entry 不可达的块删除。</div>
+</div>
+
+<div class="pass-card phase2">
+<h4>C2. collapseTrivialBranchOnlyBlocks</h4>
+<div class="desc">你已有。跳板块消除。</div>
+</div>
+
+<div class="pass-card phase2">
+<h4>C3. collapseSelfLoopTrampolineBlocks</h4>
+<div class="desc">你已有。自循环跳板消除。</div>
+</div>
+
+<div class="pass-card phase2">
+<h4>C4. hoistLoopInvariantGlobalAddrs</h4>
+<div class="desc">你已有。GlobalAddr 外提。</div>
+</div>
+
+<div class="pass-card phase2">
+<h4>C5. hoistSimpleLoopInvariantComputations</h4>
+<div class="desc">你已有。通用 LICM。</div>
+</div>
+
+<div class="pass-card phase2">
+<h4>C6. combineShiftRemAdds</h4>
+<div class="desc">你已有。ShiftRemAdd 合并。</div>
+</div>
+
+<div class="pass-card phase2">
+<h4>C7. promoteLoopLocalRmwAccumulators</h4>
+<div class="desc">你已有。读-改-写累加器提升为 Phi。</div>
+</div>
+
+</div>
+
+<div>
+
+<div class="pass-card phase2">
+<h4>C8. matchForwardLoopGuard + matchDynamicStrictForwardLoopGuard</h4>
+<div class="desc">你已有。循环模式匹配器。</div>
+</div>
+
+<div class="pass-card phase2">
+<h4>C9. recognizeZeroFillLoops / recognizeFixedTrip / recognizeDynamic / recognizeMemoryIndex</h4>
+<div class="desc">你已有。零填充/固定填充循环 → MemZero/MemSet。</div>
+</div>
+
+<div class="pass-card phase2">
+<h4>C10. fuseAdjacentSameBoundSimpleLoops</h4>
+<div class="desc">你已有。循环融合。</div>
+</div>
+
+<div class="pass-card phase2">
+<h4>C11. reduceLinearLoopGeps</h4>
+<div class="desc">你已有。GEP 递归 → Phi + step。关键 pass，对矩阵乘/conv2d/模板等 loop-heavy 测试至关重要。</div>
+</div>
+
+</div>
+
+</div>
+
+<h3 style="font-size:1em;margin:14px 0 8px">2.4 函数级优化 Pass</h3>
+
+<div class="two-col">
+
+<div>
+
+<div class="pass-card phase2">
+<h4>D1. rewriteSelfTailRecursions</h4>
+<div class="desc">你已有。自尾递归 → 循环。</div>
+</div>
+
+<div class="pass-card phase2">
+<h4>D2. inlineTinyHelpers</h4>
+<div class="desc">你已有。极小单块函数内联。对 idx(), max(), min() 等辅助函数的消除至关重要。</div>
+</div>
+
+<div class="pass-card phase2">
+<h4>D3. inlineSmallFunctions</h4>
+<div class="meta">新增 · 从 T2025/arm_136 学习</div>
+<div class="desc">
+<b>功能：</b>基于指令数的成本模型内联。阈值 50 条指令，对 fft 的 multiply/power 递归小函数有效。
+变量使用你现有的 inlineTinyHelpers 逻辑，但扩展到中等大小函数。
+</div>
+</div>
+
+<div class="pass-card phase2">
+<h4>D4. inlineBitLoopFastPaths</h4>
+<div class="desc">你已有。位循环辅助函数快速路径内联。</div>
+</div>
+
+</div>
+
+<div>
+
+<div class="pass-card phase2">
+<h4>D5. rewriteRecursiveModMulHelpers</h4>
+<div class="desc">你已有。递归模乘辅助函数 → 64 位乘 + 立即数模。</div>
+</div>
+
+<div class="pass-card phase2">
+<h4>D6. staticizeLocalConstTables</h4>
+<div class="desc">你已有。循环初始化局部常量表 → 静态全局数据。</div>
+</div>
+
+<div class="pass-card phase2">
+<h4>D7. rewriteStateStepModLoops</h4>
+<div class="desc">你已有。状态步进模循环 → 闭式公式。</div>
+</div>
+
+<div class="pass-card phase2">
+<h4>D8. rewriteBitLoopHelpers</h4>
+<div class="desc">你已有。位循环辅助函数重写。</div>
+</div>
+
+</div>
+
+</div>
+</div>
+
+<!-- ====== Stage 3: LLVM 化优化 ====== -->
+<div class="section">
+<h2>阶段 3：LLVM 化优化 <span class="badge badge-s3">新增</span></h2>
+<p style="font-size:0.85em;color:#666;margin-bottom:10px">这是你当前编译器缺失的部分，也是提分空间最大的地方。借鉴 T2025 的平坦 CFG 优化方法。</p>
+
+<div class="two-col">
+
+<div>
+
+<div class="pass-card phase3">
+<h4>E1. 全局 CSE（支配树值编号）</h4>
+<div class="meta">opt/llvm/gvn.cpp · ~500 行</div>
+<div class="desc">
+你目前只有<strong>块内 CSE</strong>。全局 CSE 使用支配树做值编号（类似 Briggs' GVN），跨基本块消除重复计算。
+<b>影响：</b>矩阵乘中的地址计算、conv2d 的边界检查、h-8 的 table 索引可大量复用。
+</div>
+<div class="impact"><span class="badge badge-gen">通用</span> 预估提分 10-20%</div>
+</div>
+
+<div class="pass-card phase3">
+<h4>E2. 循环规范化 + 旋转</h4>
+<div class="meta">opt/llvm/loop_rotate.cpp · ~400 行</div>
+<div class="desc">
+SysY 只有 while 循环（无 for），循环规范化至关重要。
+<b>操作：</b>检测 while(cond){body} → if(cond) do{body}while(cond)。
+创建专用前导块、后置块。确保循环可被后续 Pass 识别。
+</div>
+<div class="impact"><span class="badge badge-gen">通用</span> 使其他循环 Pass 更有效</div>
+</div>
+
+<div class="pass-card phase3">
+<h4>E3. 循环展开</h4>
+<div class="meta">opt/llvm/loop_unroll.cpp · ~500 行</div>
+<div class="desc">
+对常数次数循环或可推导次数循环展开。因子 2-4。
+<b>关键策略：</b>只在展开后指令数 < 1000 时展开。
+<b>影响：</b>conv2d（KSIZE=5 的核循环）、crypto（64轮哈希循环）、fft 的蝴蝶循环。
+</div>
+<div class="impact"><span class="badge badge-gen">通用</span> 预估提分 10-25%</div>
+</div>
+
+<div class="pass-card phase3">
+<h4>E4. 循环不变代码外提增强</h4>
+<div class="meta">改造你现有的 C5 · ~200 行</div>
+<div class="desc">
+你现有的 LICM 支持 GlobalAddr + 简单算术。扩展到支持 Load（从循环不变地址的加载）、GEP（基址不变的地址计算）。
+这需要别名分析的支持。
+</div>
+</div>
+
+</div>
+
+<div>
+
+<div class="pass-card phase3">
+<h4>E5. 位运算仿真识别 <span class="badge badge-inv">创新</span></h4>
+<div class="meta">opt/llvm/bit_idiom.cpp · ~800 行</div>
+<div class="desc">
+SysY 没有位运算运算符（没有 & | ^ ~），基准测试用算术仿真：
+
+<ul style="font-size:0.8em;padding-left:16px;margin-top:4px">
+  <li><code>_and(a,b) = a + b - (a + b - (a + b - (a*b*a + a - b)))</code> → <code>and w0,w1,w2</code></li>
+  <li><code>_xor(a,b) = a - (a + b - (a*a*b + a - b)) + b - (a + b - (a*a*b + a - b))</code> → <code>eor w0,w1,w2</code></li>
+  <li><code>_not(x) = -1 - x</code> → <code>mvn w0,w1</code></li>
+  <li><code>rotl1(x) = x*2 + x%2</code> → <code>lsl w0,w1,#1; lsr w2,w1,#31; orr w0,w0,w2</code></li>
+  <li><code>rotr8(x) = x / 256</code> → <code>lsr w0,w1,#8</code>（但原意是循环右移8位，不是除法！）</li>
+</ul>
+
+<b>创新点：</b>使用 S 表达式模式匹配（借鉴 T2025 的 Matcher DSL）定义规则库，每条规则自动检测并替换。
+<b>影响：</b>crc、crypto、huffman 这三个 benchmark 中最关键的 pass！预估提分 3-8x。
+</div>
+<div class="impact"><span class="badge badge-inv">★ 核心创新</span></div>
+</div>
+
+<div class="pass-card phase3">
+<h4>E6. 循环展开 + 软件流水</h4>
+<div class="meta">opt/llvm/loop_unroll.cpp · +300 行</div>
+<div class="desc">
+在标准循环展开基础上，对 reduction 模式（sum += arr[i]）做部分展开 + 变量重命名，打破依赖链。
+<b>影响：</b>h-5（LU 分解的内层规约）、sl（模板的累加）、matmul 的条件乘积。
+</div>
+</div>
+
+</div>
+
+</div>
+</div>
+
+<!-- ====== Stage 4: Codegen ====== -->
+<div class="section">
+<h2>阶段 4：代码生成器 <span class="badge" style="background:var(--stage4)">重写</span></h2>
+<p style="font-size:0.85em;color:#666;margin-bottom:10px">当前 1800 行的 codegen.cpp 全栈溢出 + 简单指令选择。这是最大的性能瓶颈。</p>
+
+<div class="two-col">
+
+<div>
+
+<div class="pass-card phase4">
+<h4>F1. 寄存器分配器（线性扫描 + 循环权重）</h4>
+<div class="meta">lir/reg_alloc.cpp · ~1500 行</div>
+<div class="desc">
+你当前最大的性能损失——每个虚拟寄存器都走栈溢出（str + ldr 两个内存访问）。
+<b>设计：</b>
+<ul style="padding-left:16px;font-size:0.82em">
+  <li>线性扫描（类似 arm_136）但增加<strong>循环深度权重</strong></li>
+  <li>循环嵌套越深的值，分配优先级越高（让最热的循环体内的值留在寄存器中）</li>
+  <li>Cortex-A53 有 31 个 64 位通用寄存器（x0-x30）</li>
+  <li>x29 = 帧指针，x30 = 链接寄存器，sp 专用</li>
+  <li>实际可用：x19-x28（10 个被调用者保存）+ x9-x15（7 个暂存）= 17 个通用寄存器</li>
+  <li>浮点：s0-s31，其中 s8-s15 暂存，s16-s31 被调用者保存</li>
+</ul>
+<b>影响：</b>全部 60 个测试，尤其是循环密集型（矩阵乘/conv2d/fft/sl）。预估提分 30-50%。
+</div>
+<div class="impact"><span class="badge badge-gen">通用</span> 预估提分 30-50% ⭐⭐⭐</div>
+</div>
+
+<div class="pass-card phase4">
+<h4>F2. 常量除法/模数优化</h4>
+<div class="meta">你现有的 emitSignedDivByPositiveConst 扩展</div>
+<div class="desc">
+使用 magic number 乘法 + shift 替换常数除法（你已有部分实现）。
+扩展到所有常见模数：998244353（fft）、19491001（h-4）、100000007（h-9）等。
+使用 smull + asr + msub 模式。
+</div>
+</div>
+
+</div>
+
+<div>
+
+<div class="pass-card phase4">
+<h4>F3. NEON SIMD 向量化 <span class="badge badge-inv">创新</span></h4>
+<div class="meta">lir/vectorize.cpp · ~1000 行</div>
+<div class="desc">
+Cortex-A53 支持 128 位 NEON。4 x int32 或 4 x float32 并行。
+<b>目标模式：</b>
+<ul style="padding-left:16px;font-size:0.82em">
+  <li>stride-1 连续数组访问</li>
+  <li>reduction 模式：sum += arr[i] → addv</li>
+  <li>SAXPY 模式：B[j][k] -= A[j][i] * B[i][k] → ld1r + fmla</li>
+  <li>读-改-写模式：C[i] = C[i] * A[i] + B[i] → mla</li>
+  <li>无循环携带依赖（auto-vec 的基本条件）</li>
+</ul>
+<b>影响 benchmark：</b>conv2d（int mla）、h-10（float SAXPY 的 4x 加速）、many_mat_cal（element-wise乘法）、01_mm（条件矩阵乘的部分 SIMD 化）。h-10（float）是唯一完全适合向量化的。
+</div>
+<div class="impact"><span class="badge badge-inv">★ 核心创新</span></div>
+</div>
+
+<div class="pass-card phase4">
+<h4>F4. 多发射指令配对</h4>
+<div class="meta">在寄存器分配后的指令排序阶段</div>
+<div class="desc">
+Cortex-A53 是部分双发射（某些指令对可以并行执行）。
+<b>策略：</b>ldr/str 与其他算术指令交错安排，隐藏内存访问延迟。
+相邻的 ldr/str 对合并为 ldp/stp（加载/存储对，单指令完成两个字）。
+</div>
+</div>
+
+</div>
+
+</div>
+</div>
+
+<!-- ====== Stage 5: Assembly Peephole ====== -->
+<div class="section">
+<h2>阶段 5：汇编级窥孔优化 <span class="badge badge-s5">新增</span></h2>
+
+<div class="two-col">
+
+<div class="pass-card phase5">
+<h4>G1. 冗余消除</h4>
+<div class="meta">lir/peephole.cpp · ~300 行</div>
+<div class="desc">
+<ul style="padding-left:16px;font-size:0.82em">
+  <li><code>mov xN, xN</code> → 删除（你已部分实现）</li>
+  <li>对同一地址的 <code>str w0, [x1]</code> 后接 <code>ldr w0, [x1]</code> → 删除 ldr</li>
+  <li><code>add x0, x1, #0</code> → <code>mov x0, x1</code></li>
+</ul>
+</div>
+</div>
+
+<div class="pass-card phase5">
+<h4>G2. 加载/存储对合并</h4>
+<div class="meta">lir/peephole.cpp · ~200 行</div>
+<div class="desc">
+相邻的两个 <code>ldr w0, [x1, #0]</code> + <code>ldr w1, [x1, #4]</code> → <code>ldp w0, w1, [x1]</code>。
+这是 Cortex-A53 上最有效的窥孔优化之一——ldp 比 2 个 ldr 快约 1.5-2 倍。
+</div>
+</div>
+
+</div>
+</div>
+
+<!-- ====== Pipeline Orchestration ====== -->
+<div class="section">
+<h2>完整 Pass 编排</h2>
+<p style="font-size:0.85em;color:#666;margin-bottom:10px">多级收敛循环系统：外循环驱动各个阶段，内循环确保每个 Pass 收敛。</p>
+
+<div class="two-col">
+
+<div>
+<div class="orchestration">
+<div class="line"></div>
+
+<div class="step" style="--dot:var(--stage0)"><span class="name" style="color:var(--stage0)">⓪ 前端：</span> Lexer → Parser → Sema → <code>ast::CompUnit</code></div>
+
+<div class="step" style="--dot:var(--stage1)"><span class="name" style="color:var(--stage1)">① HIR 构建：</span> AST→HIR（SSA + Value + UseChain）</div>
+
+<div class="step" style="--dot:var(--stage2)"><span class="name" style="color:var(--stage2)">② 全局优化收敛循环：</span> 固定 13 轮次</div>
+
+<div style="padding-left:32px;font-size:0.82em">
+<p style="margin:4px 0"><b>轮 1</b> — 内存→SSA: A1→A2→A3→A4→A5→A6</p>
+<p style="margin:4px 0"><b>轮 2</b> — Phi清理: B1→B2→B3</p>
+<p style="margin:4px 0"><b>轮 3</b> — 标量优化: B4→B5→B6</p>
+<p style="margin:4px 0"><b>轮 4</b> — 循环检测: C8→C9</p>
+<p style="margin:4px 0"><b>轮 5</b> — 循环: C10→C11→C1</p>
+<p style="margin:4px 0"><b>轮 6</b> — CFG简化: C2→C3→C1</p>
+<p style="margin:4px 0"><b>轮 7</b> — LICM: C4→C5</p>
+<p style="margin:4px 0"><b>轮 8</b> — 累加器+代数: C7→C6→B4</p>
+<p style="margin:4px 0"><b>轮 9</b> — 函数级: D1→D2→D4→D3</p>
+<p style="margin:4px 0"><b>轮 10</b> — 特殊: D5→D6→D7→D8</p>
+<p style="margin:4px 0"><b>轮 11</b> — 位运算（创新）: E5</p>
+<p style="margin:4px 0"><b>轮 12</b> — 收敛检测: B1→B2→B3→B4→B5→C1</p>
+<p style="margin:4px 0"><b>轮 13</b> — 验证 + Phi Lower</p>
+</div>
+
+<div class="step" style="--dot:var(--stage3);margin-top:8px"><span class="name" style="color:var(--stage3)">③ LLVM 化优化：</span> 一次性 Pass</div>
+<div style="padding-left:32px;font-size:0.82em">
+<p style="margin:4px 0">E1(全局CSE)→E2(循环旋转)→E3(循环展开)→E4(LICM增强)→E6(软件流水)</p>
+</div>
+
+<div class="step" style="--dot:var(--stage4);margin-top:8px"><span class="name" style="color:var(--stage4)">④ 代码生成：</span></div>
+<div style="padding-left:32px;font-size:0.82em">
+<p style="margin:4px 0">F2(常量除法)→F3(向量化)→F1(寄存器分配)→F4(指令配对)</p>
+</div>
+
+<div class="step" style="--dot:var(--stage5);margin-top:8px"><span class="name" style="color:var(--stage5)">⑤ 窥孔：</span> G1→G2 → 汇编文本</div>
+
+</div>
+</div>
+
+<div>
+<h4 style="font-size:0.9em;margin-bottom:8px">创新：分析失效追踪</h4>
+<table class="flow-table">
+  <tr><th>分析</th><th>被哪些 Pass 破坏</th><th>重建成本</th></tr>
+  <tr><td>CFG (succ/pred)</td><td>C1/C2/C3/D1/D3/E1/E2/E3</td><td>O(blocks)</td></tr>
+  <tr><td>Dominators</td><td>C1/C2/C3/E2/E3</td><td>O(blocks²)</td></tr>
+  <tr><td>LoopInfo</td><td>E2/E3/C10/D1</td><td>O(blocks)</td></tr>
+  <tr><td>UseCount</td><td>B1/B2/B3/B5/D2/D3</td><td>O(instrs)</td></tr>
+  <tr><td>AffineExpr</td><td>C11/B4</td><td>O(blocks)</td></tr>
+  <tr><td>AliasInfo</td><td>D3/C4/C5</td><td>O(instrs)</td></tr>
+</table>
+
+<div class="highlight-box" style="margin-top:12px">
+<h4>⚡ 收敛循环的设计逻辑</h4>
+<p style="font-size:0.82em">
+并不是所有 Pass 都需要跑到收敛。策略：<b>选好 Pass 的执行顺序，从而跑一次就基本收敛</b>。<br><br>
+<b>轮 1-3</b>（提升→清理→优化）：一次通过即可。Mem2Reg 后的 Phi 清理 + 标量优化让 IR 稳定下来。<br>
+<b>轮 4-8</b>（循环→LICM→累加器）：循环检测一次就能抓住所有循环，然后 LICM + GEP 削减 + CFG 简化轮流做。<br>
+<b>轮 9-11</b>（函数级→特殊→位运算）：内联可能暴露新的优化机会，所以之后跟一轮标量优化。<br>
+<b>轮 12-13</b>（收敛验证）：确认所有分析已收敛。
+</p>
+</div>
+
+<div class="highlight-box" style="margin-top:8px">
+<h4>🎯 针对 60 性能测试的 Pass 映射</h4>
+<table class="flow-table">
+  <tr><th>测试</th><th>关键 Pass</th><th>预期提分</th></tr>
+  <tr><td>fft</td><td>D5(模乘)+D2/D3(内联)+E5(位运算)+F1(RA)</td><td>5-10x</td></tr>
+  <tr><td>01_mm / matmul</td><td>C11(GEP削减)+F3(向量化)+E1(全局CSE)+F1(RA)</td><td>3-5x</td></tr>
+  <tr><td>conv2d</td><td>E3(展开)+F3(向量化)+E1(全局CSE)+F1(RA)</td><td>3-4x</td></tr>
+  <tr><td>crc / crypto / huffman</td><td><b>E5(位运算创新!)</b>+F1(RA)</td><td>3-8x</td></tr>
+  <tr><td>sl (3D stencil)</td><td>C11(GEP)+F1(RA)+G2(ldp/stp)</td><td>2-4x</td></tr>
+  <tr><td>h-10 (float TRSM)</td><td><b>F3(向量化!)</b>+F1(RA)</td><td>2-3x</td></tr>
+  <tr><td>h-5 (LU)</td><td>E2(旋转)+E3(展开)+E6(流水)+F1(RA)</td><td>2-3x</td></tr>
+  <tr><td>h-1 / h-4 / h-9</td><td>D2(D3)(内联)+F1(RA)+B4(常量折叠)</td><td>1.5-2x</td></tr>
+  <tr><td>h-8 (Nussinov)</td><td>E1(全局CSE)+F1(RA)+G2(ldp)</td><td>1.5-2x</td></tr>
+  <tr><td>transpose / shuffle</td><td>F1(RA)+F4(ldp)+G2</td><td>1.5-2x</td></tr>
+  <tr><td>knapsack / sort</td><td>D3(内联)+F1(RA)+B4(常量折叠)</td><td>1.2-1.5x</td></tr>
+  <tr><td>optimization_scheduling</td><td>F1(RA)+F4(指令调度)</td><td>1.2x</td></tr>
+</table>
+</div>
+
+</div>
+</div>
+</div>
+
+<!-- ====== Innovation Summary ====== -->
+<div class="section">
+<h2>核心创新总结</h2>
+
+<div class="three-col">
+
+<div class="innov-box">
+<h4>🧠 创新 #1：分析失效追踪器</h4>
+<p><b>问题：</b>你目前每个 Pass 都重新计算全部 CFG 分析。T2025 无缓存。arm_136 有缓存但无失效标记。</p>
+<p><b>方案：</b>每个 Pass 声明 invalidates 哪些分析。Pass 管理器自动标记失效，后续 Pass 按需重建。</p>
+</div>
+
+<div class="innov-box">
+<h4>🧠 创新 #2：位运算仿真识别器</h4>
+<p><b>问题：</b>SysY 无位运算，crc/crypto/huffman 用算术仿真位操作，每个位运算花 32+ 条指令。</p>
+<p><b>方案：</b>S 表达式模式匹配规则库，自动检测 <code>_and/_xor/_not/rotl/rotr</code> 的算术仿真模式，替换为单条 ARM 位运算指令。</p>
+</div>
+
+<div class="innov-box">
+<h4>🧠 创新 #3：循环深度自适应寄存器分配</h4>
+<p><b>问题：</b>标准线性扫描不考虑使用频率。你当前全部栈溢出。</p>
+<p><b>方案：</b>在活性区间评分中增加循环嵌套深度权重。循环越深的值，分配寄存器优先级越高。让最热的数据留在寄存器中。</p>
+</div>
+
+</div>
+
+<div class="two-col" style="margin-top:10px">
+
+<div class="innov-box">
+<h4>🧠 创新 #4：Cortex-A53 感知指令配对</h4>
+<p><b>问题：</b>通用的指令调度不考虑 Cortex-A53 的双发射特性和 ldr 延迟（~4 周期）。</p>
+<p><b>方案：</b>ldr 指令尽量提前发射（隐藏延迟），相邻地址的 ldr/str 合并为 ldp/stp，内存指令与算术指令交错安排。</p>
+</div>
+
+<div class="innov-box">
+<h4>🧠 创新 #5：多级收敛循环引擎</h4>
+<p><b>问题：</b>arm_136 的单一收敛循环（最多 64 轮）效率低。许多 Pass 不需要跑到收敛。</p>
+<p><b>方案：</b>13 轮固定的有序编排，内层不再循环收敛。每个 Pass 按合理顺序执行一次即可达到稳定状态。比 arm_136 的 64 轮收敛循环更快、更可预测。</p>
+</div>
+
+</div>
+</div>
+
+<!-- ====== File Structure ====== -->
+<div class="section">
+<h2>目标文件结构</h2>
+<div class="two-col">
+<div>
+<pre style="font-size:0.78em;background:#f5f5f5;padding:12px;border-radius:8px;overflow-x:auto">
+src/
+├── common.h
+├── main.cpp
+
+├── frontend/                    ← 不变
+│   ├── ast.h lexer.* parser.* sema.*
+
+├── hir/                         ← 增强
+│   ├── hir.h                    ← Value + UseChain 增强
+│   ├── ir_builder.h/cpp         ← 新增：IRBuilder
+│   ├── hir_builder.h/cpp
+│   └── analysis.h/cpp           ← 从 opt 移入：CFG + 支配 + 失效追踪
+
+├── opt/                         ← 拆分（每个 Pass 独立文件）
+│   ├── pass_manager.h/cpp       ← 编排：收敛循环引擎
+│   │
+│   ├── mem2reg.cpp              ← A1-A6：Alloca→SSA
+│   ├── scalar.cpp               ← B4-B6：常量折叠/CSE/DCE
+│   ├── phi_utils.cpp            ← B1-B2：Phi简化/消除
+│   ├── copy_propagate.cpp       ← B3：复制传播
+│   ├── cfg_simplify.cpp         ← C1-C3：CFG简化
+│   ├── licm.cpp                 ← C4-C5：LICM
+│   ├── loop_analysis.cpp        ← C8：循环匹配
+│   ├── loop_transform.cpp       ← C9-C11：展开/融合/GEP削
+│   ├── inline.cpp               ← D1-D4：内联/尾递归
+│   ├── const_table.cpp          ← D6：常量表静态化
+│   ├── pattern.cpp              ← D5/D7/D8：特殊模式
+│   │
+│   ├── llvm/                    ← 新增 LLVM 化优化
+│   │   ├── gvn.cpp              ← E1：全局值编号
+│   │   ├── loop_rotate.cpp      ← E2：循环旋转
+│   │   ├── loop_unroll.cpp      ← E3/E6：展开+流水
+│   │   ├── licm_hoist.cpp       ← E4：LICM增强
+│   │   └── bit_idiom.cpp        ← E5：★ 位运算仿真识别
+│   │
+│   └── analysis/                ← 分析模块
+│       ├── use_count.h
+│       ├── loop_info.h
+│       ├── alias.h
+│       └── range.h
+
+├── lir/                         ← 重写
+│   ├── arm.h                    ← ARM64 指令定义
+│   ├── codegen.h/cpp            ← HIR→ARM 指令选择
+│   ├── reg_alloc.cpp            ← ★ 寄存器分配（线性扫描）
+│   ├── vectorize.cpp            ← ★ NEON SIMD 向量化
+│   ├── scheduler.cpp            ← ★ 指令调度（A53感知）
+│   ├── peephole.cpp             ← 窥孔（ldp/stp合并）
+│   └── asm_emitter.h/cpp
+
+├── utils/                       ← 新增
+│   ├── matcher.h/cpp            ← S 表达式模式匹配 DSL
+│   └── dynamic_cast.h           ← isa/cast/dyn_cast
+</pre>
+</div>
+<div>
+<h4 style="font-size:0.9em;margin-bottom:8px">实施路线图（优先级排序）</h4>
+<table class="flow-table">
+  <tr><th>顺序</th><th>内容</th><th>预估</th><th>提分</th></tr>
+  <tr><td>1</td><td><b>pass_manager.cpp 拆分</b><br>按功能拆成独立文件</td><td>1天</td><td>—</td></tr>
+  <tr><td>2</td><td><b>寄存器分配 F1</b><br>从栈溢出改线性扫描</td><td>2天</td><td>+30-50%</td></tr>
+  <tr><td>3</td><td><b>位运算识别 E5</b><br>crc/crypto/huffman</td><td>1天</td><td>+3-8x</td></tr>
+  <tr><td>4</td><td><b>函数内联 D3</b><br>成本模型内联</td><td>0.5天</td><td>+15-30%</td></tr>
+  <tr><td>5</td><td><b>全局 CSE E1</b><br>支配树值编号</td><td>1天</td><td>+10-20%</td></tr>
+  <tr><td>6</td><td><b>循环展开 E3</b><br>常数次数循环展开</td><td>1天</td><td>+10-25%</td></tr>
+  <tr><td>7</td><td><b>循环旋转 E2</b><br>while→do-while</td><td>0.5天</td><td>+5-10%</td></tr>
+  <tr><td>8</td><td><b>汇编窥孔 G1/G2</b><br>冗余消除 + ldp/stp</td><td>0.5天</td><td>+5-10%</td></tr>
+  <tr><td>9</td><td><b>NEON 向量化 F3</b><br>h-10 float SAXPY</td><td>2天</td><td>+30-60%*</td></tr>
+  <tr><td>10</td><td><b>分析失效追踪</b><br>缓存系统</td><td>1天</td><td>编译速度</td></tr>
+</table>
+<p style="font-size:0.78em;color:#999;margin-top:8px">* 仅限适用 benchmark</p>
+
+<div class="highlight-box" style="margin-top:10px">
+<h4>⚡ 快速获胜策略（前 4 项）</h4>
+<p style="font-size:0.82em">
+<b>先做 2+3+4：</b>寄存器分配（通用 30-50% 提分）+ 位运算识别（crc/crypto 3-8x 提分）+ 内联（通用 15-30% 提分）。<br><br>
+这三项完全不冲突，可以并行开发。做完后你的编译器在所有 benchmark 上的表现应已显著超越当前水平。
+</p>
+</div>
+</div>
+</div>
+</div>
+
+<!-- ====== Comparison ====== -->
+<div class="section">
+<h2>三编译器能力对比</h2>
+<table class="flow-table">
+  <tr><th>特性</th><th>你当前</th><th>T2025</th><th>arm_136</th><th>终极架构</th></tr>
+  <tr><td>Pass 管理器</td><td>❌ 单体</td><td>✅ 层次化</td><td>✅ 收敛循环</td><td>✅ 多级收敛+失效追踪</td></tr>
+  <tr><td>SSA Value 追踪</td><td>❌ int regs</td><td>✅</td><td>✅</td><td>✅ Value+UseChain</td></tr>
+  <tr><td>分析缓存</td><td>❌ 每次重算</td><td>❌</td><td>⚠ 有但无失效</td><td>✅ 失效追踪器</td></tr>
+  <tr><td>全局 CSE</td><td>❌ 仅块内</td><td>✅ GVN</td><td>✅ 支配树</td><td>✅ GVN</td></tr>
+  <tr><td>寄存器分配</td><td>❌ 全栈溢出</td><td>✅ 图着色</td><td>✅ 线性扫描</td><td>✅ 循环权重线性扫描</td></tr>
+  <tr><td>位运算识别</td><td>❌</td><td>❌</td><td>⚠ 硬编码</td><td>✅ 通用模式匹配</td></tr>
+  <tr><td>NEON 向量化</td><td>❌</td><td>✅</td><td>✅ 基础</td><td>✅ A53 感知</td></tr>
+  <tr><td>循环展开</td><td>⚠ 有限</td><td>✅</td><td>✅</td><td>✅ + 软件流水</td></tr>
+  <tr><td>循环旋转</td><td>❌</td><td>✅</td><td>✅</td><td>✅</td></tr>
+  <tr><td>双后端</td><td>❌</td><td>✅ ARM+RV</td><td>❌ 仅ARM</td><td>❌ 仅ARM（设计可扩展）</td></tr>
+  <tr><td>内联（成本模型）</td><td>⚠ 极简</td><td>✅</td><td>✅</td><td>✅</td></tr>
+  <tr><td>汇编窥孔</td><td>❌</td><td>❌</td><td>✅</td><td>✅ ldp/stp 配对+冗余消除</td></tr>
+  <tr><td>A53 微架构感知</td><td>❌</td><td>❌</td><td>❌</td><td>✅ 指令配对+延迟隐藏</td></tr>
+  <tr><td>Pass 独立文件</td><td>❌</td><td>✅</td><td>⚠ 部分（passes.cpp 2317行）</td><td>✅ 28个独立 .cpp</td></tr>
+</table>
+</div>
+
+</body>
+</html>

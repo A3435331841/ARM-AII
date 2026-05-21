@@ -1,0 +1,147 @@
+{
+  "config": {
+    "repeat": 5,
+    "modes": [
+      "ours",
+      "o2",
+      "o3"
+    ],
+    "compiler_args": [
+      "-O1"
+    ],
+    "timeout": 60,
+    "cases": [
+      "/mnt/c/users/34353/desktop/arm_xjx/测试样例/performance/conv2d-1.sy",
+      "/mnt/c/users/34353/desktop/arm_xjx/测试样例/performance/fft0.sy",
+      "/mnt/c/users/34353/desktop/arm_xjx/测试样例/performance/crypto-1.sy",
+      "/mnt/c/users/34353/desktop/arm_xjx/测试样例/performance/crc1.sy"
+    ]
+  },
+  "scoreboard_summary": {
+    "case_count": 4,
+    "scored_vs_o2": 4,
+    "scored_vs_o3": 4,
+    "average_score_vs_o2": 47.35660420183467,
+    "average_score_vs_o3": 47.32478350321458,
+    "hotspots": [
+      {
+        "case": "fft0",
+        "ours_mean_ms": 18581.411305798974,
+        "o2_mean_ms": 5681.054020800366,
+        "o3_mean_ms": 5875.131615798455,
+        "score_vs_o2": 30.573856459586555,
+        "score_vs_o3": 31.618328226580484,
+        "gap_vs_o2_ms": 12900.357284998609,
+        "gap_vs_o3_ms": 12706.27969000052,
+        "worst_gap_ms": 12900.357284998609
+      },
+      {
+        "case": "conv2d-1",
+        "ours_mean_ms": 1410.9239157987759,
+        "o2_mean_ms": 792.0953636006743,
+        "o3_mean_ms": 744.4040305999806,
+        "score_vs_o2": 56.14018975305554,
+        "score_vs_o3": 52.76004058507621,
+        "gap_vs_o2_ms": 618.8285521981015,
+        "gap_vs_o3_ms": 666.5198851987952,
+        "worst_gap_ms": 666.5198851987952
+      },
+      {
+        "case": "crypto-1",
+        "ours_mean_ms": 613.6345727994922,
+        "o2_mean_ms": 127.31807280142675,
+        "o3_mean_ms": 146.1416004014609,
+        "score_vs_o2": 20.748190933992323,
+        "score_vs_o3": 23.81573771744007,
+        "gap_vs_o2_ms": 486.3164999980654,
+        "gap_vs_o3_ms": 467.49297239803127,
+        "worst_gap_ms": 486.3164999980654
+      },
+      {
+        "case": "crc1",
+        "ours_mean_ms": 36.2644952001574,
+        "o2_mean_ms": 29.72389599890448,
+        "o3_mean_ms": 29.41232879893505,
+        "score_vs_o2": 81.96417966070426,
+        "score_vs_o3": 81.10502748376156,
+        "gap_vs_o2_ms": 6.540599201252917,
+        "gap_vs_o3_ms": 6.852166401222348,
+        "worst_gap_ms": 6.852166401222348
+      }
+    ]
+  },
+  "scoreboard_rows": [
+    {
+      "case": "conv2d-1",
+      "ours_mode": "O1",
+      "ours_mean_ms": 1410.9239157987759,
+      "o2_mean_ms": 792.0953636006743,
+      "o3_mean_ms": 744.4040305999806,
+      "ours_ok": true,
+      "o2_ok": true,
+      "o3_ok": true,
+      "ours_asm": "../benchmarks/latest/asm/ours/conv2d-1.s",
+      "o2_asm": "../benchmarks/latest/asm/o2/conv2d-1.s",
+      "o3_asm": "../benchmarks/latest/asm/o3/conv2d-1.s",
+      "score_vs_o2": 56.14018975305554,
+      "score_vs_o3": 52.76004058507621,
+      "gap_vs_o2_ms": 618.8285521981015,
+      "gap_vs_o3_ms": 666.5198851987952,
+      "worst_gap_ms": 666.5198851987952
+    },
+    {
+      "case": "crc1",
+      "ours_mode": "O1",
+      "ours_mean_ms": 36.2644952001574,
+      "o2_mean_ms": 29.72389599890448,
+      "o3_mean_ms": 29.41232879893505,
+      "ours_ok": true,
+      "o2_ok": true,
+      "o3_ok": true,
+      "ours_asm": "../benchmarks/latest/asm/ours/crc1.s",
+      "o2_asm": "../benchmarks/latest/asm/o2/crc1.s",
+      "o3_asm": "../benchmarks/latest/asm/o3/crc1.s",
+      "score_vs_o2": 81.96417966070426,
+      "score_vs_o3": 81.10502748376156,
+      "gap_vs_o2_ms": 6.540599201252917,
+      "gap_vs_o3_ms": 6.852166401222348,
+      "worst_gap_ms": 6.852166401222348
+    },
+    {
+      "case": "crypto-1",
+      "ours_mode": "O1",
+      "ours_mean_ms": 613.6345727994922,
+      "o2_mean_ms": 127.31807280142675,
+      "o3_mean_ms": 146.1416004014609,
+      "ours_ok": true,
+      "o2_ok": true,
+      "o3_ok": true,
+      "ours_asm": "../benchmarks/latest/asm/ours/crypto-1.s",
+      "o2_asm": "../benchmarks/latest/asm/o2/crypto-1.s",
+      "o3_asm": "../benchmarks/latest/asm/o3/crypto-1.s",
+      "score_vs_o2": 20.748190933992323,
+      "score_vs_o3": 23.81573771744007,
+      "gap_vs_o2_ms": 486.3164999980654,
+      "gap_vs_o3_ms": 467.49297239803127,
+      "worst_gap_ms": 486.3164999980654
+    },
+    {
+      "case": "fft0",
+      "ours_mode": "O1",
+      "ours_mean_ms": 18581.411305798974,
+      "o2_mean_ms": 5681.054020800366,
+      "o3_mean_ms": 5875.131615798455,
+      "ours_ok": true,
+      "o2_ok": true,
+      "o3_ok": true,
+      "ours_asm": "../benchmarks/latest/asm/ours/fft0.s",
+      "o2_asm": "../benchmarks/latest/asm/o2/fft0.s",
+      "o3_asm": "../benchmarks/latest/asm/o3/fft0.s",
+      "score_vs_o2": 30.573856459586555,
+      "score_vs_o3": 31.618328226580484,
+      "gap_vs_o2_ms": 12900.357284998609,
+      "gap_vs_o3_ms": 12706.27969000052,
+      "worst_gap_ms": 12900.357284998609
+    }
+  ]
+}

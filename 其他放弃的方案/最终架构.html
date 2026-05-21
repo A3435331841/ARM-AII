@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>编译器最终架构</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:system-ui,-apple-system,sans-serif; background:#f8f9fa; color:#1a1a2e; line-height:1.6; padding:20px; }
+  h1 { text-align:center; margin:16px 0 4px; font-size:1.8em; }
+  .sub { text-align:center; color:#666; margin-bottom:20px; font-size:0.9em; }
+  .sec { background:#fff; border-radius:12px; padding:20px; margin:16px 0; box-shadow:0 1px 3px rgba(0,0,0,0.08); }
+  .sec h2 { font-size:1.2em; margin-bottom:10px; padding-bottom:5px; border-bottom:3px solid #dee2e6; }
+  .sec h3 { font-size:1em; margin:14px 0 6px; color:#555; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .three { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; }
+  @media(max-width:800px){.two,.three{grid-template-columns:1fr;}}
+  .ft { font-size:0.78em; background:#f5f5f5; padding:10px 14px; border-radius:8px; line-height:1.6; overflow-x:auto; font-family:Consolas,monospace; }
+  .ft .d { color:#3498db; font-weight:600; }
+  .ft .h { background:#fff3e0; padding:0 2px; border-radius:2px; }
+  .card { background:#f8f9fa; border-radius:8px; padding:12px; margin-bottom:6px; border-left:4px solid #999; }
+  .card h4 { font-size:0.9em; }
+  .card .m { font-size:0.75em; color:#888; }
+  .card .d { font-size:0.8em; color:#555; }
+  .hl { background:#fff8e1; border-radius:8px; padding:12px; border-left:4px solid #f39c12; margin:8px 0; }
+  .hl h4 { color:#e67e22; font-size:0.88em; }
+  .badge { display:inline-block; padding:1px 7px; border-radius:10px; font-size:0.7em; font-weight:600; color:#fff; }
+  .b-f { background:#e74c3c; } .b-h { background:#3498db; } .b-m { background:#8e44ad; }
+  .b-c { background:#2ecc71; } .b-b { background:#9b59b6; } .b-i { background:#e74c3c; }
+  .tw { overflow-x:auto; }
+  .tb { width:100%; border-collapse:collapse; font-size:0.8em; }
+  .tb th { background:#f0f4f8; padding:5px 8px; text-align:left; border-bottom:2px solid #dee2e6; }
+  .tb td { padding:5px 8px; border-bottom:1px solid #dee2e6; vertical-align:top; }
+  .pipe { display:flex; align-items:center; justify-content:center; gap:0; margin:16px 0; flex-wrap:wrap; }
+  .ps { padding:10px 12px; border-radius:8px; color:#fff; text-align:center; min-width:70px; font-weight:600; font-size:0.72em; }
+  .pa { font-size:1em; color:#999; padding:0 2px; }
+  .s0{background:#e74c3c}.s1{background:#3498db}.s2{background:#8e44ad}.s3{background:#f39c12}.s4{background:#2ecc71}.s5{background:#9b59b6}.s6{background:#e67e22}
+</style>
+</head>
+<body>
+
+<h1>🏆 编译器最终架构</h1>
+<p class="sub">三层 IR · 22 个 Pass · 统一 AnalysisManager · REGISTER_PASS 扩展</p>
+
+<div class="pipe">
+  <div class="ps s0">前端</div><div class="pa">→</div>
+  <div class="ps s1">HIR</div><div class="pa">→</div>
+  <div class="ps s2">HIR优化<br><span style="font-size:0.8em">(结构化)</span></div><div class="pa">→</div>
+  <div class="ps s3">Flatten</div><div class="pa">→</div>
+  <div class="ps s4">MIR优化<br><span style="font-size:0.8em">(SSA平坦)</span></div><div class="pa">→</div>
+  <div class="ps s5">LIR</div><div class="pa">→</div>
+  <div class="ps s6">汇编</div>
+</div>
+
+<!-- ========= 目录结构 ========= -->
+<div class="sec">
+<h2>📁 目录结构</h2>
+<div class="two">
+<div class="ft">project/
+├── CMakeLists.txt      ← GLOB_RECURSE
+├── src/
+│   ├── main.cpp        ← 入口
+│   │
+│   ├── <span class="d">frontend/</span>     ← 完整保留
+│   │   ├── ast.h
+│   │   ├── lexer.h/.cpp
+│   │   ├── parser.h/.cpp
+│   │   └── sema.h/.cpp
+│   │
+│   ├── <span class="d">ir/</span>           ← IR 定义
+│   │   ├── hir.h        ← ← 复用现有 hir.h
+│   │   ├── hir_builder.h/.cpp
+│   │   └── lir.h        ← ← 复用 lir/arm.h
+│   │
+│   ├── <span class="d">analysis/</span>    ← 统一分析管理
+│   │   ├── analysis_manager.h/.cpp
+│   │   ├── cfg.h/.cpp
+│   │   ├── dominators.h/.cpp
+│   │   ├── loop_info.h/.cpp
+│   │   ├── use_count.h/.cpp
+│   │   └── alias.h/.cpp
+│   │
+│   ├── <span class="d">opt/</span>         ← 数据流 Pass
+│   │   ├── pass.h       ← 基类 + REGISTER_PASS
+│   │   ├── pass_manager.h/.cpp
+│   │   ├── pipeline.cpp ← 8阶段编排
+│   │   └── <span class="h">passes/</span>   ← 15个独立 .cpp
+│   │
+│   ├── <span class="d">rewrite/</span>    ← 模式匹配 Pass（compiler2026-arm 启发）
+│   │   ├── ir_rewrite.h/.cpp    ← 代数重写
+│   │   ├── bit_idiom.h/.cpp     ← 位运算仿真识别 ★
+│   │   ├── mul_div_opt.h/.cpp   ← Magic Number 除法
+│   │   └── const_table.h/.cpp   ← 常量表静态化
+│   │
+│   ├── <span class="d">backend/</span>     ← 代码生成
+│   │   ├── isel.h/.cpp
+│   │   ├── reg_alloc.h/.cpp
+│   │   ├── scheduler.h/.cpp
+│   │   ├── peephole.h/.cpp
+│   │   └── asm_emitter.h/.cpp
+│   │
+│   └── <span class="d">utils/</span>
+│       └── matcher.h/.cpp
+│
+├── tests/run_cases.py
+└── tests/bench_cases.py</div>
+
+<div>
+<div class="hl">
+<h4>📌 关键规则</h4>
+<p style="font-size:0.82em">
+<b>加新 Pass：</b>在 opt/passes/ 新建 .cpp → 底部写 REGISTER_PASS(MyPass)。不需要改任何已有文件。<br><br>
+<b>指定执行顺序：</b>在 pipeline.cpp 对应阶段加一行函数名。可选的，不指定也会自动拓扑排序。<br><br>
+<b>复用现有代码：</b>frontend/、ir/ 下的文件完整复制。opt/passes/ 下每个 Pass 从 pass_manager.cpp 中拆出对应函数。<br><br>
+<b>CMakeLists.txt：</b>只需一行 <code>file(GLOB_RECURSE SOURCES src/*.cpp src/**/*.cpp)</code>，任何新文件自动加入编译。
+</p>
+</div>
+
+<div class="hl" style="border-left-color:#e74c3c;">
+<h4 style="color:#e74c3c">🚫 不做的事</h4>
+<p style="font-size:0.82em">
+不搞抽象工厂 · 不搞依赖注入 · 不搞模板元编程 · 不搞插件动态加载 · 不过度设计。每个 Pass 就是一个继承 Pass 的类 + REGISTER_PASS 一行注册。
+</p>
+</div>
+</div>
+</div>
+</div>
+
+<!-- ========= 三层 IR ========= -->
+<div class="sec">
+<h2>🧊 三层 IR</h2>
+<div class="three">
+<div class="card" style="border-left-color:#3498db;">
+<h4 style="color:#3498db">HIR（高层）</h4>
+<div class="m">ir/hir.h</div>
+<div class="d">结构化控制流（WhileOp/IfOp）+ 表达式树。保留循环结构。AST 降低后的产物。</div>
+</div>
+<div class="card" style="border-left-color:#f39c12;">
+<h4 style="color:#f39c12">MIR（中层）</h4>
+<div class="m">和 HIR 共用同一种 IR 表示</div>
+<div class="d">FlattenCFG 后变成平坦基本块 + 显式 CondBr/Br。所有 SSA 优化在此操作。无新增数据结构，HIR 本身已足够。</div>
+</div>
+<div class="card" style="border-left-color:#9b59b6;">
+<h4 style="color:#9b59b6">LIR（底层）</h4>
+<div class="m">ir/lir.h（即 lir/arm.h）</div>
+<div class="d">AArch64 MachineInstr。指令选择将 MIR 映射为 ARM 指令，之后做寄存器分配 + 调度 + 窥孔。</div>
+</div>
+</div>
+<div class="hl">
+<h4>💡 为什么不需要新增 MIR 数据结构？</h4>
+<p>你现有的 HIR（BasicBlock + Instr + Op 枚举）本身就是 SSA 风格的平坦 IR。FlattenCFG 只是把 WhileOp 展开为基本块和分支，不改变 Instr 本身。所以 HIR 和 MIR 共用同一套数据结构，只是控制流形式不同。这省去了 HIR→MIR 的转换开销。</p>
+</div>
+</div>
+
+<!-- ========= 分析框架 ========= -->
+<div class="sec">
+<h2>📊 分析框架</h2>
+<div class="tw">
+<table class="tb">
+  <tr><th>分析</th><th>算法</th><th>使用 Pass</th></tr>
+  <tr><td>CFG（前驱/后继/可达）</td><td>指令扫描构建</td><td>几乎所有 Pass</td></tr>
+  <tr><td>DominatorTree</td><td>Lengauer-Tarjan + DFS 编号</td><td>Mem2Reg, GVN, SCCP, LICM</td></tr>
+  <tr><td>LoopInfo</td><td>后向边 → NaturalLoop</td><td>LICM, Unroll, Vectorize, LSR</td></tr>
+  <tr><td>UseCount</td><td>指令扫描</td><td>DCE, Inline 成本</td></tr>
+  <tr><td>AliasAnalysis</td><td>6 条 NoAlias 规则</td><td>LICM(store), GVN(load), DSE</td></tr>
+</table>
+</div>
+<div class="hl" style="margin-top:8px">
+<h4>失效追踪机制</h4>
+<p style="font-size:0.82em">每个 Pass 声明 invalidates 哪些分析（如 "SimplifyCFG invalidates CFG + Dominators"）。AnalysisManager 自动标记，后续 Pass 按需重建。</p>
+</div>
+</div>
+
+<!-- ========= 22 个 Pass ========= -->
+<div class="sec">
+<h2>⚡ 完整 Pass 列表（22 个）</h2>
+<p style="font-size:0.82em;color:#666;margin-bottom:8px">每个 Pass 独立文件，REGISTER_PASS 注册。Pipeline 编排为 8 阶段。</p>
+
+<table class="tb">
+  <tr><th>#</th><th>Pass</th><th>文件</th><th>类型</th><th>作用</th></tr>
+  <tr style="background:#f0f4ff">
+    <td colspan="5"><b>阶段 ① HIR 优化（结构化控制流保留）</b></td>
+  </tr>
+  <tr><td>1</td><td>EarlyConstFold</td><td>opt/passes/00_early_const_fold.cpp</td><td>dataflow</td><td>HIR 级常量折叠，const 数组传播</td></tr>
+  <tr><td>2</td><td>TailCallElim</td><td>opt/passes/22_tail_call_elim.cpp</td><td>dataflow</td><td>尾递归→循环，含累加器变换</td></tr>
+  <tr><td>3</td><td>FlattenCFG</td><td>opt/passes/11_loop_simplify.cpp</td><td>transform</td><td>WhileOp/IfOp → 基本块 + CondBr。从此进入平坦 MIR</td></tr>
+  <tr style="background:#f0fff0">
+    <td colspan="5"><b>阶段 ② 内存→SSA 提升</b></td>
+  </tr>
+  <tr><td>4</td><td>Mem2Reg</td><td>opt/passes/01_mem2reg.cpp</td><td>dataflow</td><td>Alloca/Load/Store → SSA Phi（整合 5 步提升为统一 Cytron 算法）</td></tr>
+  <tr style="background:#f0fff0">
+    <td colspan="5"><b>阶段 ③ 标量优化</b></td>
+  </tr>
+  <tr><td>5</td><td>SCCP</td><td>opt/passes/02_sccp.cpp</td><td>dataflow</td><td>稀疏条件常量传播（Wegman-Zadeck 三格半格）</td></tr>
+  <tr><td>6</td><td>SimplifyCFG</td><td>opt/passes/03_simplify_cfg.cpp</td><td>dataflow</td><td>10 种 CFG 简化变换</td></tr>
+  <tr><td>7</td><td>ADCE</td><td>opt/passes/04_adce.cpp</td><td>dataflow</td><td>积极死代码消除（标记存活→反向传播）</td></tr>
+  <tr><td>8</td><td>GVN</td><td>opt/passes/05_gvn.cpp</td><td>dataflow</td><td>全局值编号（Cliff Click 哈希式）</td></tr>
+  <tr><td>9</td><td>GCM</td><td>opt/passes/06_gcm.cpp</td><td>dataflow</td><td>全局代码移动（最深支配点/最浅循环）</td></tr>
+  <tr><td>10</td><td>InstCombine</td><td>opt/passes/07_inst_combine.cpp</td><td>dataflow</td><td>代数化简 + 移位替代乘除 + MADD 模式识别</td></tr>
+  <tr><td>11</td><td>DSE</td><td>opt/passes/08_dse.cpp</td><td>dataflow</td><td>死存储消除（3 条规则）</td></tr>
+  <tr style="background:#fff0f0">
+    <td colspan="5"><b>阶段 ④ 模式匹配重写（来自 rewrite/）</b></td>
+  </tr>
+  <tr><td>12</td><td>IRRewrite</td><td>rewrite/ir_rewrite.cpp</td><td>pattern</td><td>代数重写：neg(neg(x))→x, x-x→0, 乘 1→x, 加 0→x 等</td></tr>
+  <tr><td>13</td><td>MulDivOpt</td><td>rewrite/mul_div_opt.cpp</td><td>pattern</td><td>Magic Number 除法 + MSUB 模运算（20+ 常数覆盖）</td></tr>
+  <tr><td>14</td><td>BitIdiom</td><td>rewrite/bit_idiom.cpp</td><td>pattern 🌟</td><td>SysY 算术仿真位运算→原生 and/eor/mvn/lsl</td></tr>
+  <tr style="background:#fff0f0">
+    <td colspan="5"><b>阶段 ⑤ 函数级</b></td>
+  </tr>
+  <tr><td>15</td><td>Inline</td><td>opt/passes/09_inline.cpp</td><td>dataflow</td><td>成本模型内联（hotness×loop×size×regPressure）</td></tr>
+  <tr><td>16</td><td>SynthConstArray</td><td>rewrite/const_table.cpp</td><td>pattern</td><td>循环初始化常量表→静态全局数据</td></tr>
+  <tr style="background:#fff5f0">
+    <td colspan="5"><b>阶段 ⑥ 循环优化</b></td>
+  </tr>
+  <tr><td>17</td><td>LoopSimplify</td><td>opt/passes/11_loop_simplify.cpp</td><td>dataflow</td><td>前导/锁存/退出规范化</td></tr>
+  <tr><td>18</td><td>LoopRotate</td><td>opt/passes/12_loop_rotate.cpp</td><td>transform</td><td>while→do-while</td></tr>
+  <tr><td>19</td><td>LCSSA</td><td>opt/passes/13_lcssa.cpp</td><td>dataflow</td><td>循环退出 Phi</td></tr>
+  <tr><td>20</td><td>LICM</td><td>opt/passes/14_licm.cpp</td><td>dataflow</td><td>循环不变代码外提（含 Load+Store+Alias）</td></tr>
+  <tr><td>21</td><td>IndVarSimplify</td><td>opt/passes/15_ind_var_simplify.cpp</td><td>dataflow</td><td>归纳变量规范化 + 派生 IV 强度削减</td></tr>
+  <tr><td>22</td><td>LSR</td><td>opt/passes/16_lsr.cpp</td><td>dataflow</td><td>GEP→Phi+step + AArch64 寻址模式成本</td></tr>
+  <tr><td>23</td><td>LoopUnroll</td><td>opt/passes/17_loop_unroll.cpp</td><td>transform</td><td>决策引擎驱动展开（tripCount×bodySize×NEON）</td></tr>
+  <tr><td>24</td><td>LoopIdiom</td><td>opt/passes/18_loop_idiom.cpp</td><td>pattern</td><td>memset/memcpy NEON 降级</td></tr>
+  <tr style="background:#f5f0ff">
+    <td colspan="5"><b>阶段 ⑦ 向量化</b></td>
+  </tr>
+  <tr><td>25</td><td>Vectorize</td><td>opt/passes/19_vectorize.cpp</td><td>transform</td><td>LoopVectorize(VF=4) + SLP Vectorize</td></tr>
+</table>
+</div>
+
+<!-- ========= 8 阶段编排 ========= -->
+<div class="sec">
+<h2>📋 8 阶段编排</h2>
+<div class="two">
+
+<div>
+<div class="card" style="border-left-color:#3498db;margin-bottom:10px;">
+<h4 style="color:#3498db">pipeline.cpp — 唯一决定 Pass 顺序的地方</h4>
+<div class="d" style="font-family:monospace;font-size:0.82em;line-height:1.8">
+<span style="color:#e74c3c">// 阶段 ① HIR 优化</span>
+schedule("hir-opt", {EarlyConstFold, TailCallElim});
+schedule("flatten", {FlattenCFG});
+
+<span style="color:#2ecc71">// 阶段 ② 内存→SSA</span>
+schedule("mem2reg", {Mem2Reg});
+
+<span style="color:#2ecc71">// 阶段 ③ 标量优化</span>
+schedule("scalar", {SCCP, SimplifyCFG, ADCE, GVN, GCM, InstCombine, DSE});
+
+<span style="color:#e67e22">// 阶段 ④ 模式匹配重写（rewrite/）</span>
+schedule("rewrite", {IRRewrite, MulDivOpt, BitIdiom});
+
+<span style="color:#9b59b6">// 阶段 ⑤ 函数级</span>
+schedule("func", {Inline, SynthConstArray});
+
+<span style="color:#9b59b6">// 阶段 ⑥ 循环</span>
+schedule("loop-prep", {LoopSimplify, LoopRotate, LCSSA});
+schedule("loop-body", {LICM, IndVarSimplify, LSR});
+schedule("loop-trans", {LoopUnroll, LoopIdiom});
+
+<span style="color:#e74c3c">// 阶段 ⑦ 向量化</span>
+schedule("vector", {Vectorize});
+
+<span style="color:#888">// 阶段 ⑧ 最终清理</span>
+schedule("cleanup", {SimplifyCFG, ADCE});
+</div>
+</div>
+</div>
+
+<div>
+<div class="hl" style="margin-bottom:10px;">
+<h4>扩展规则</h4>
+<p style="font-size:0.82em">
+<b>加新 Pass：</b>新建 opt/passes/23_xxx.cpp → 底部 REGISTER_PASS(Xxx)。<br><br>
+<b>插入到指定位置：</b>在 pipeline.cpp 对应阶段加一行 <code>schedule("phase", {Xxx});</code>。<br><br>
+<b>不指定顺序：</b>Pass 管理器按拓扑排序自动安排，通常放在阶段末尾。<br><br>
+<b>不需要改：</b>CMakeLists.txt、pass_manager.cpp、任何已有 Pass 文件。
+</p>
+</div>
+
+<div class="hl" style="border-left-color:#e74c3c;">
+<h4 style="color:#e74c3c">优先级路线</h4>
+<p style="font-size:0.82em">
+<b>Phase 1（先跑通）：</b>拆分现有代码到新结构，不做新 Pass。验证功能测试全过。<br><br>
+<b>Phase 2（快速提分）：</b>RegAlloc + BitIdiom + MulDivOpt + Inline。<br><br>
+<b>Phase 3（冲刺高分）：</b>SCCP + GVN + GCM + LoopUnroll + Vectorize + 循环变换。
+</p>
+</div>
+</div>
+</div>
+</div>
+
+<!-- ========= 后端 ========= -->
+<div class="sec">
+<h2>🔧 后端（5 个文件）</h2>
+<div class="two">
+<div>
+<div class="card" style="border-left-color:#e67e22;">
+<h4 style="color:#e67e22">isel.cpp — 指令选择</h4>
+<div class="d">MIR Op → AArch64 MachineInstr 映射。18 条算术映射 + 8 条分支 + 10 条浮点 + 6 条寻址模式。现有 codegen.cpp 拆出。</div>
+</div>
+<div class="card" style="border-left-color:#e67e22;">
+<h4 style="color:#e67e22">reg_alloc.cpp — 寄存器分配</h4>
+<div class="d">循环深度加权线性扫描。17 个 GPR + 16 FPR。溢出权重 = useCount × 10^loopDepth。</div>
+</div>
+<div class="card" style="border-left-color:#e67e22;">
+<h4 style="color:#e67e22">scheduler.cpp — 指令调度</h4>
+<div class="d">Post-RA 列表调度。优先级 = criticalPath + latency + loadBonus(5) + mulBonus(3) - depPenalty(2)。A53 感知：ldr 提前发射，ldr/str 与 ALU 交错。</div>
+</div>
+</div>
+<div>
+<div class="card" style="border-left-color:#e67e22;">
+<h4 style="color:#e67e22">peephole.cpp — 窥孔优化</h4>
+<div class="d">10 类规则：冗余 mov、CBZ/CBNZ 融合、LDP/STP 合并、MADD/MSUB 融合、Shift-ALU 融合、立即数优化、CSEL 优化、冗余 flag 消除、ADRP+:lo12: 合并、后增寻址。</div>
+</div>
+<div class="card" style="border-left-color:#e67e22;">
+<h4 style="color:#e67e22">asm_emitter.cpp — 汇编发射</h4>
+<div class="d">ArmInstr → .s 文本。现有 lir/asm_emitter.cpp 完整复制。prologue/epilogue 生成、栈帧布局、.rodata/.data/.bss。</div>
+</div>
+</div>
+</div>
+</div>
+
+<!-- ========= 文件对应 ========= -->
+<div class="sec">
+<h2>📄 现有代码 → 新结构对照表</h2>
+<table class="tb">
+  <tr><th>现有文件</th><th>去向</th><th>处理方式</th></tr>
+  <tr><td>common.h</td><td>ir/types.h</td><td>完整复制</td></tr>
+  <tr><td>frontend/</td><td>frontend/</td><td>完整复制</td></tr>
+  <tr><td>hir/hir.h</td><td>ir/hir.h</td><td>完整复制</td></tr>
+  <tr><td>hir/hir_builder.h/cpp</td><td>ir/hir_builder.h/cpp</td><td>完整复制</td></tr>
+  <tr><td>lir/arm.h</td><td>ir/lir.h</td><td>完整复制</td></tr>
+  <tr><td>lir/asm_emitter.h/cpp</td><td>backend/asm_emitter.h/cpp</td><td>完整复制</td></tr>
+  <tr><td>lir/codegen.cpp</td><td>backend/isel.cpp + backend/asm_emitter.cpp</td><td>拆分为指令选择 + 发射两个文件</td></tr>
+  <tr><td>opt/pass_manager.cpp（CFG 分析部分）</td><td>analysis/cfg.h/cpp</td><td>拆出</td></tr>
+  <tr><td>opt/pass_manager.cpp（支配树部分）</td><td>analysis/dominators.h/cpp</td><td>拆出</td></tr>
+  <tr><td>opt/pass_manager.cpp（每个 Pass 函数）</td><td>opt/passes/（各对应文件）<br>rewrite/（模式匹配类）</td><td>数据流 Pass → opt/passes/<br>模式匹配 Pass → rewrite/</td></tr>
+  <tr><td>opt/pass_manager.h</td><td>opt/pass.h（Pass 基类）<br>opt/pass_manager.h/cpp（管理器）</td><td>重构</td></tr>
+  <tr><td>lir/direct.h</td><td>—</td><td>删除（未实现，无需迁移）</td></tr>
+  <tr><td>main.cpp</td><td>main.cpp</td><td>改写为调用 PassManager::run</td></tr>
+  <tr><td>CMakeLists.txt</td><td>CMakeLists.txt</td><td>改为 GLOB_RECURSE</td></tr>
+</table>
+</div>
+
+<!-- ========= 扩展性 ========= -->
+<div class="sec">
+<h2>🎯 扩展性保证</h2>
+<div class="three">
+<div class="card" style="border-left-color:#2ecc71;">
+<h4 style="color:#2ecc71">加新 Pass</h4>
+<div class="d">新建 opt/passes/23_xxx.cpp → 文件底部 REGISTER_PASS(Xxx) → 完成。不需要改任何其他文件。</div>
+</div>
+<div class="card" style="border-left-color:#2ecc71;">
+<h4 style="color:#2ecc71">改执行顺序</h4>
+<div class="d">修改 pipeline.cpp 中对应阶段的 schedule() 调用。不影响任何 Pass 实现代码。</div>
+</div>
+<div class="card" style="border-left-color:#2ecc71;">
+<h4 style="color:#2ecc71">删已有 Pass</h4>
+<div class="d">删除对应 .cpp 文件。从 pipeline.cpp 的 schedule() 中删掉名字。不影响其他 Pass。</div>
+</div>
+<div class="card" style="border-left-color:#2ecc71;">
+<h4 style="color:#2ecc71">新增分析</h4>
+<div class="d">在 analysis/ 下新建文件。在 AnalysisManager 注册。Pass 通过 requires() 声明依赖。</div>
+</div>
+<div class="card" style="border-left-color:#2ecc71;">
+<h4 style="color:#2ecc71">改后端目标</h4>
+<div class="d">替换 backend/ 整个目录。新增目标（如 RISCV）只需新增 backend-riscv/，不改前端和优化层。</div>
+</div>
+<div class="card" style="border-left-color:#2ecc71;">
+<h4 style="color:#2ecc71">改编译选项</h4>
+<div class="d">CMakeLists.txt 用 GLOB_RECURSE，新增文件自动编译，不需要维护源文件列表。</div>
+</div>
+</div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,3 @@
+case,ours_mode,ours_mean_ms,o2_mean_ms,o3_mean_ms,score_vs_o2,score_vs_o3,gap_vs_o2_ms,gap_vs_o3_ms,worst_gap_ms,ours_ok,o2_ok,o3_ok,ours_asm,o2_asm,o3_asm,baseline_source
+crc1,O1,33.631373997195624,29.72389599890448,29.41232879893505,88.38145001564024,87.45503172539908,3.9074779982911423,4.219045198260574,4.219045198260574,True,True,True,,../benchmarks/latest/asm/o2/crc1.s,../benchmarks/latest/asm/o3/crc1.s,/mnt/c/users/34353/desktop/arm_xjx/benchmarks/latest
+crypto-1,O1,459.39536899822997,127.31807280142675,146.1416004014609,27.714269971649912,31.811726948867864,332.0772961968032,313.2537685967691,332.0772961968032,True,True,True,,../benchmarks/latest/asm/o2/crypto-1.s,../benchmarks/latest/asm/o3/crypto-1.s,/mnt/c/users/34353/desktop/arm_xjx/benchmarks/latest

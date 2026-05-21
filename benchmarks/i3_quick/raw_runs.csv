@@ -1,0 +1,3 @@
+case,case_name,mode_key,run_index,run_ms,returncode,ok,status
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/crypto-1.sy,crypto-1,ours,1,416.3267800001904,0,True,ok
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/crc1.sy,crc1,ours,1,27.2692849998748,0,True,ok

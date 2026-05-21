@@ -1,0 +1,3 @@
+case,case_name,mode,mode_key,compile_ms,link_ms,run_ms,repeat,returncode,ok,status,asm_path,asm_artifact_path,raw_run_ms,stderr
+/mnt/c/users/34353/desktop/arm_xjx/测试样例/performance/crypto-1.sy,crypto-1,O1,ours,44.73206200054847,69.37992099847179,451.5029179965495,1,0,True,ok,/tmp/tmpt7kkz9yh/crypto-1_ours.s,,[451.503],
+/mnt/c/users/34353/desktop/arm_xjx/测试样例/performance/crc1.sy,crc1,O1,ours,28.950390995305497,49.64178299997002,31.09458499966422,1,0,True,ok,/tmp/tmpt7kkz9yh/crc1_ours.s,,[31.095],

@@ -1,0 +1,121 @@
+{
+  "config": {
+    "repeat": 1,
+    "modes": [
+      "ours",
+      "o2",
+      "o3"
+    ],
+    "compiler_args": [
+      "-O1"
+    ],
+    "timeout": 60,
+    "cases": [
+      "/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-1-01.sy",
+      "/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-1-02.sy",
+      "/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-1-03.sy"
+    ],
+    "baseline_dir": ""
+  },
+  "scoreboard_summary": {
+    "case_count": 3,
+    "scored_vs_o2": 3,
+    "scored_vs_o3": 3,
+    "average_score_vs_o2": 41.50913645012702,
+    "average_score_vs_o3": 41.38368688537917,
+    "hotspots": [
+      {
+        "case": "h-1-01",
+        "ours_mean_ms": 55480.12767999899,
+        "o2_mean_ms": 22660.42641799868,
+        "o3_mean_ms": 22130.539328005398,
+        "score_vs_o2": 40.844221824254994,
+        "score_vs_o3": 39.889128330149155,
+        "gap_vs_o2_ms": 32819.70126200031,
+        "gap_vs_o3_ms": 33349.58835199359,
+        "worst_gap_ms": 33349.58835199359
+      },
+      {
+        "case": "h-1-03",
+        "ours_mean_ms": 24908.9607470014,
+        "o2_mean_ms": 10285.149562005245,
+        "o3_mean_ms": 10243.488565000007,
+        "score_vs_o2": 41.290962182127146,
+        "score_vs_o3": 41.12370913039052,
+        "gap_vs_o2_ms": 14623.811184996157,
+        "gap_vs_o3_ms": 14665.472182001395,
+        "worst_gap_ms": 14665.472182001395
+      },
+      {
+        "case": "h-1-02",
+        "ours_mean_ms": 4536.889472998155,
+        "o2_mean_ms": 1923.2884090015432,
+        "o3_mean_ms": 1957.1335069995257,
+        "score_vs_o2": 42.39222534399893,
+        "score_vs_o3": 43.13822319559782,
+        "gap_vs_o2_ms": 2613.6010639966116,
+        "gap_vs_o3_ms": 2579.755965998629,
+        "worst_gap_ms": 2613.6010639966116
+      }
+    ]
+  },
+  "scoreboard_rows": [
+    {
+      "case": "h-1-01",
+      "ours_mode": "O1",
+      "ours_mean_ms": 55480.12767999899,
+      "o2_mean_ms": 22660.42641799868,
+      "o3_mean_ms": 22130.539328005398,
+      "ours_ok": true,
+      "o2_ok": true,
+      "o3_ok": true,
+      "ours_asm": "",
+      "o2_asm": "",
+      "o3_asm": "",
+      "baseline_source": "",
+      "score_vs_o2": 40.844221824254994,
+      "score_vs_o3": 39.889128330149155,
+      "gap_vs_o2_ms": 32819.70126200031,
+      "gap_vs_o3_ms": 33349.58835199359,
+      "worst_gap_ms": 33349.58835199359
+    },
+    {
+      "case": "h-1-02",
+      "ours_mode": "O1",
+      "ours_mean_ms": 4536.889472998155,
+      "o2_mean_ms": 1923.2884090015432,
+      "o3_mean_ms": 1957.1335069995257,
+      "ours_ok": true,
+      "o2_ok": true,
+      "o3_ok": true,
+      "ours_asm": "",
+      "o2_asm": "",
+      "o3_asm": "",
+      "baseline_source": "",
+      "score_vs_o2": 42.39222534399893,
+      "score_vs_o3": 43.13822319559782,
+      "gap_vs_o2_ms": 2613.6010639966116,
+      "gap_vs_o3_ms": 2579.755965998629,
+      "worst_gap_ms": 2613.6010639966116
+    },
+    {
+      "case": "h-1-03",
+      "ours_mode": "O1",
+      "ours_mean_ms": 24908.9607470014,
+      "o2_mean_ms": 10285.149562005245,
+      "o3_mean_ms": 10243.488565000007,
+      "ours_ok": true,
+      "o2_ok": true,
+      "o3_ok": true,
+      "ours_asm": "",
+      "o2_asm": "",
+      "o3_asm": "",
+      "baseline_source": "",
+      "score_vs_o2": 41.290962182127146,
+      "score_vs_o3": 41.12370913039052,
+      "gap_vs_o2_ms": 14623.811184996157,
+      "gap_vs_o3_ms": 14665.472182001395,
+      "worst_gap_ms": 14665.472182001395
+    }
+  ]
+}

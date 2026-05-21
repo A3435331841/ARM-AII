@@ -1,0 +1,10 @@
+case,case_name,mode_key,run_index,run_ms,returncode,ok,status
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/crc1.sy,crc1,ours,1,29.047922005702276,0,True,ok
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/crc1.sy,crc1,o2,1,16.162127001734916,0,True,ok
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/crc1.sy,crc1,o3,1,21.565007002209313,0,True,ok
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/huffman-01.sy,huffman-01,ours,1,25640.114630004973,0,True,ok
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/huffman-01.sy,huffman-01,o2,1,37722.12687400315,0,True,ok
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/huffman-01.sy,huffman-01,o3,1,37110.30243999994,0,True,ok
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/crypto-1.sy,crypto-1,ours,1,388.80335499561625,0,True,ok
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/crypto-1.sy,crypto-1,o2,1,109.2996730003506,0,True,ok
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/crypto-1.sy,crypto-1,o3,1,142.29046900436515,0,True,ok

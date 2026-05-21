@@ -1,0 +1,144 @@
+toolchain_policy:
+  sycc_release_required: true
+  sycc_primary_level: O1
+  gcc_reference_levels:
+    - O2
+    - O3
+  stage_gate: correctness_archive_analysis_score_backlog
+
+classes:
+  01_mm:
+    family: dense_linear_algebra
+    cases: [01_mm1, 01_mm2, 01_mm3]
+    focus:
+      - loop_canonicalization
+      - address_strength_reduction
+      - invariant_hoisting
+      - unrolling
+      - scheduling
+      - vectorization
+  03_sort:
+    family: sort_branch
+    cases: [03_sort1, 03_sort2, 03_sort3]
+    focus:
+      - branch_simplification
+      - jump_threading
+      - dead_code_elimination
+      - scalar_peephole
+  conv2d:
+    family: dense_linear_algebra
+    cases: [conv2d-1, conv2d-2, conv2d-3]
+    focus:
+      - nested_loop_optimization
+      - tiling
+      - address_mode_selection
+      - vectorization
+  crc:
+    family: bitwise_checksum
+    cases: [crc1, crc2, crc3]
+    focus:
+      - bitwise_instcombine
+      - constant_propagation
+      - strength_reduction
+  crypto:
+    family: bitwise_checksum
+    cases: [crypto-1, crypto-2, crypto-3]
+    focus:
+      - bitwise_instcombine
+      - table_access_optimization
+      - branch_to_mask_lowering
+  fft:
+    family: numeric_transform
+    cases: [fft0, fft1, fft2]
+    focus:
+      - floating_point_correctness
+      - common_subexpression_elimination
+      - call_optimization
+      - vectorization
+  h-1:
+    family: synthetic_h
+    cases: [h-1-01, h-1-02, h-1-03]
+    focus:
+      - synthetic_gap_identification
+  h-10:
+    family: synthetic_h
+    cases: [h-10-01, h-10-02, h-10-03]
+    focus:
+      - synthetic_gap_identification
+  h-4:
+    family: synthetic_h
+    cases: [h-4-01, h-4-02, h-4-03]
+    focus:
+      - synthetic_gap_identification
+  h-5:
+    family: synthetic_h
+    cases: [h-5-01, h-5-02, h-5-03]
+    focus:
+      - synthetic_gap_identification
+  h-8:
+    family: synthetic_h
+    cases: [h-8-01, h-8-02, h-8-03]
+    focus:
+      - synthetic_gap_identification
+  h-9:
+    family: synthetic_h
+    cases: [h-9-01, h-9-02, h-9-03]
+    focus:
+      - synthetic_gap_identification
+  huffman:
+    family: bitwise_checksum
+    cases: [huffman-01, huffman-02, huffman-03]
+    focus:
+      - bitwise_instcombine
+      - branch_reduction
+      - memory_access_locality
+  knapsack_naive:
+    family: dp_state
+    cases: [knapsack_naive-1, knapsack_naive-2, knapsack_naive-3]
+    focus:
+      - state_transition_optimization
+      - loop_unrolling
+      - load_store_elimination
+  many_mat_cal:
+    family: dense_linear_algebra
+    cases: [many_mat_cal-1, many_mat_cal-2, many_mat_cal-3]
+    focus:
+      - nested_loop_optimization
+      - tiling
+      - reuse_distance_reduction
+  matmul:
+    family: dense_linear_algebra
+    cases: [matmul1, matmul2, matmul3]
+    focus:
+      - nested_loop_optimization
+      - tiling
+      - addressing_modes
+      - vectorization
+  optimization_scheduling:
+    family: scheduling_structural
+    cases: [optimization_scheduling1, optimization_scheduling2, optimization_scheduling3]
+    focus:
+      - instruction_scheduling
+      - register_pressure
+      - peephole
+  shuffle:
+    family: sort_branch
+    cases: [shuffle0, shuffle1, shuffle2]
+    focus:
+      - branch_simplification
+      - control_flow_layout
+      - scalar_cleanup
+  sl:
+    family: numeric_transform
+    cases: [sl1, sl2, sl3]
+    focus:
+      - floating_point_path
+      - call_optimization
+      - numeric_lowering
+  transpose:
+    family: dense_linear_algebra
+    cases: [transpose0, transpose1, transpose2]
+    focus:
+      - memory_access_reordering
+      - addressing_modes
+      - vectorization

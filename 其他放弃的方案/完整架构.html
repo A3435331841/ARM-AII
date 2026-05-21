@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>编译器 MLIR 风格架构</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:system-ui,-apple-system,sans-serif;background:#f8f9fa;color:#1a1a2e;line-height:1.6;padding:20px}
+h1{text-align:center;margin:0 0 2px;padding-top:12px;font-size:1.8em}
+.sub{text-align:center;color:#666;margin-bottom:12px;font-size:0.82em}
+.s{background:#fff;border-radius:12px;padding:18px;margin:12px 0;box-shadow:0 1px 3px rgba(0,0,0,0.08)}
+.s h2{font-size:1.15em;margin-bottom:8px;padding-bottom:4px;border-bottom:2px solid #dee2e6;display:flex;align-items:center;gap:8px}
+.s h2 .c{font-size:0.45em;color:#fff;padding:2px 8px;border-radius:8px;font-weight:600}
+.tw{overflow-x:auto}
+.tb{width:100%;border-collapse:collapse;font-size:0.75em}
+.tb th{background:#f0f4f8;padding:3px 6px;text-align:left;border-bottom:2px solid #dee2e6}
+.tb td{padding:3px 6px;border-bottom:1px solid #dee2e6;vertical-align:top}
+.t2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.t3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+@media(max-width:800px){.t2,.t3{grid-template-columns:1fr}}
+.cd{background:#f8f9fa;border-radius:6px;padding:8px;margin-bottom:4px;border-left:3px solid #999}
+.cd h4{font-size:0.85em}
+.cd .m{font-size:0.65em;color:#888}
+.cd .d{font-size:0.75em;color:#444;margin-top:2px}
+.cd .b{font-size:0.68em;margin-top:2px;color:#666}
+.hl{background:#fff8e1;border-radius:8px;padding:10px;border-left:4px solid #f39c12;margin:6px 0}
+.hl h4{color:#e67e22;font-size:0.82em;margin-bottom:2px}
+.hl p{font-size:0.75em}
+.ib{background:#e3f2fd;border-radius:8px;padding:8px;border-left:3px solid #1565c0;margin-bottom:4px}
+.ib h4{color:#1565c0;font-size:0.82em}
+.ib p{font-size:0.75em;color:#555}
+.bg{display:inline-block;padding:1px 5px;border-radius:6px;font-size:0.62em;font-weight:600;color:#fff}
+.ft{font-size:0.68em;background:#f5f5f5;padding:8px 12px;border-radius:8px;line-height:1.45;overflow-x:auto;font-family:Consolas,monospace}
+.ft .d{color:#1565c0;font-weight:600}.ft .h{background:#fff3e0;padding:0 2px;border-radius:2px}
+</style>
+</head>
+<body>
+
+<h1>MLIR 风格编译器架构</h1>
+<p class="sub">48 Pass · 6 层 Dialect · 渐进 Lowering · Cortex-A53 硬件优化</p>
+
+<div class="s">
+<h2>1. 核心理念：多层 Dialect 渐进 Lowering</h2>
+<div class="t2">
+
+<div class="cd" style="border-left-color:#f39c12">
+<h4 style="color:#f39c12">LLVM 风格（之前的设计）</h4>
+<div class="d">
+<pre style="font-size:0.78em;background:#f5f5f5;padding:6px;border-radius:4px;margin:4px 0">
+AST → HIR → FlattenCFG(拍平) → 全部优化 → 后端
+                         ↓
+              在平坦CFG上做所有优化
+              循环结构靠分析重建
+              数组访问靠GEP间接解析
+
+// 问题：
+// 循环交换需要反推嵌套结构
+// 循环分块需要重新识别模式
+// 依赖分析只能靠别名试探
+</pre>
+</div>
+</div>
+
+<div class="cd" style="border-left-color:#1565c0">
+<h4 style="color:#1565c0">MLIR 风格（现在）</h4>
+<div class="d">
+<pre style="font-size:0.78em;background:#f5f5f5;padding:6px;border-radius:4px;margin:4px 0">
+AST → HIR → Loop → Affine → SCF → CF → LIR
+       ↓       ↓       ↓      ↓     ↓     ↓
+    结构化  显式循环  仿射地址  结构CF  平坦  AArch64
+    if/while for+iv  A[i+j]   scf.for  基本块  指令
+
+// 关键：不急着拍平
+// 循环信息是显式的，不需要反推
+// 仿射信息是显式的，依赖分析是数学
+// 拍平是最后一步，不是第一步
+</pre>
+</div>
+</div>
+
+</div>
+<div class="hl">
+<h4>6 层 Dialect 总览</h4>
+<div class="tw">
+<table class="tb">
+  <tr><th>层次</th><th>Dialect</th><th>核心 Op</th><th>保留的信息</th><th>做的 Pass</th></tr>
+  <tr><td>1</td><td>AST</td><td>BinaryExpr/IfStmt/WhileStmt</td><td>源语言结构</td><td>（前端）</td></tr>
+  <tr><td>2</td><td><b>HIR</b></td><td>Alloca/Load/Store/Call + WhileOp/IfOp</td><td>类型、变量、结构化控制流</td><td>EarlyConstFold, TailCallElim</td></tr>
+  <tr><td>3</td><td><b>Loop</b></td><td><b>ForOp</b>(iv,lb,ub,step) + WhileOp/IfOp</td><td>循环边界、步长、IV</td><td>Mem2Reg, SCCP, GVN, LICM, Unroll, Fusion, Interchange, Tiling, SWPipeline, BitIdiom, MulDivOpt, Inline, 等（19 Pass）</td></tr>
+  <tr><td>4</td><td><b>Affine</b></td><td>AffineFor + <b>AffineLoad/Store</b>(base, [i*N+j])</td><td>数组维度、仿射下标表达式</td><td>DependenceAnalysis, AffineTiling, AffineVectorize（3 Pass）</td></tr>
+  <tr><td>5</td><td><b>SCF→CF</b></td><td>scf.for/scf.if → br/condbr</td><td>结构化→平坦依次降低</td><td>IfConversion, SimplifyCFG, ADCE, TailMerging（6 Pass）</td></tr>
+  <tr><td>6</td><td><b>LIR</b></td><td>ArmInstr（AArch64）</td><td>目标指令、寄存器</td><td>ISel, RegAlloc, Schedule, Peephole, 等（12 Pass）</td></tr>
+</table>
+</div>
+</div>
+</div>
+
+<div class="s">
+<h2>2. 目录结构（48 Pass）</h2>
+<div class="t2">
+<div class="ft">
+compiler2026-arm/
+├── CMakeLists.txt
+├── src/
+│   ├── main.cpp
+│   ├── frontend/     ← 完整保留
+│   │   ├── ast.h lexer.* parser.* sema.*
+│   │
+│   ├── ir/           ← 6 层 Dialect 定义
+│   │   ├── hir.h     ← Level2: Instr/BasicBlock/WhileOp/IfOp
+│   │   ├── loop_ir.h ← Level3: ForOp(iv,lb,ub,step)
+│   │   ├── affine_ir.h ← Level4: AffineFor/AffineLoad/AffineStore
+│   │   ├── scf_ir.h  ← Level5: scf.for/scf.if/scf.yield
+│   │   └── lir.h     ← Level6: ArmInstr/ArmBlock/ArmFunc
+│   │
+│   ├── lowering/     ← 4 个 Dialect 间转换
+│   │   ├── lower_hir_to_loop.cpp    ← HIR→Loop
+│   │   ├── lower_loop_to_affine.cpp ← Loop→Affine
+│   │   ├── lower_affine_to_scf.cpp  ← Affine→SCF
+│   │   └── lower_scf_to_cf.cpp      ← SCF→CF
+│   │
+│   ├── analysis/
+│   │   ├── analysis_manager.h/.cpp
+│   │   ├── cfg.h/.cpp dominators.h/.cpp
+│   │   ├── loop_info.h/.cpp
+│   │   ├── use_count.h/.cpp alias.h/.cpp
+│   │   ├── dependence.h/.cpp  ← 仿射依赖分析
+│   │   └── value_range.h/.cpp
+│   │
+│   ├── opt/passes/   ← 按 Dialect 分目录
+│   │   ├── hir/      (2种)  ← 结构化控制流
+│   │   ├── loop/     (19种) ← 显式循环优化
+│   │   ├── affine/   (3种)  ← 仿射优化
+│   │   └── scf/      (6种)  ← 结构化→平坦
+│   │
+│   ├── rewrite/      ← 模式匹配（各级通用）
+│   │   ├── ir_rewrite.h/.cpp
+│   │   ├── bit_idiom.h/.cpp
+│   │   ├── mul_div_opt.h/.cpp
+│   │   ├── const_table.h/.cpp
+│   │   └── matcher.h/.cpp
+│   │
+│   ├── backend/      ← Level6 LIR
+│   │   ├── isel.h/.cpp reg_alloc.h/.cpp
+│   │   ├── scheduler.h/.cpp peephole.h/.cpp
+│   │   ├── asm_emitter.h/.cpp
+│   │   └── hardware/  ← 6 个 A53 专用优化
+│   │       ├── if_conversion.h/.cpp
+│   │       ├── address_mode.h/.cpp
+│   │       ├── load_store_opt.h/.cpp
+│   │       ├── alignment.h/.cpp
+│   │       ├── prefetch.h/.cpp
+│   │       └── block_layout.h/.cpp
+│   │
+│   └── rewrite/bit_idiom.h/.cpp ← SysY位运算识别
+│
+├── tests/
+└── scripts/
+</div>
+
+<div>
+<div class="hl">
+<h4>48 Pass 组成</h4>
+<div class="tw">
+<table class="tb">
+  <tr><th>层级</th><th>个</th><th>代表 Pass</th></tr>
+  <tr><td>HIR</td><td>2</td><td>EarlyConstFold, TailCallElim</td></tr>
+  <tr><td>Loop</td><td>19</td><td>Mem2Reg, SCCP, GVN, LICM, Unroll, Interchange, Tiling, SWPipeline, BitIdiom...</td></tr>
+  <tr><td>Affine</td><td>3</td><td>DependenceAnalysis, AffineTiling, AffineVectorize</td></tr>
+  <tr><td>SCF→CF</td><td>6</td><td>IfConversion, SimplifyCFG, ADCE, TailMerging</td></tr>
+  <tr><td>LIR</td><td>12</td><td>ISel, RegAlloc, Schedule(4), Peephole, Prefetch, Align, Layout, ProEpilogue, AsmEmit</td></tr>
+  <tr><td>其他</td><td>6</td><td>GlobalOpt, RepeatedReduc, IOVerify, Lowering(4个)</td></tr>
+  <tr><td><b>总计</b></td><td><b>48</b></td><td></td></tr>
+</table>
+</div>
+</div>
+
+<div class="hl" style="border-left-color:#c62828">
+<h4 style="color:#c62828">渐进 Lowering 主流程</h4>
+<pre style="font-size:0.75em;background:#fff;padding:6px;border-radius:4px;margin:4px 0;line-height:1.5">
+AST
+ ↓ hir_builder
+HIR    ← while/if 结构化控制流
+ ↓ RaiseToFor (即将 while 提升为 for)
+Loop   ← ForOp(iv,lb,ub,step) 显式循环
+ ↓ LowerGEPToAffine
+Affine ← AffineLoad/Store(base, [i*N+j])
+ ↓ LowerAffineToSCF
+SCF    ← scf.for / scf.if / yield
+ ↓ LowerSCFToCF
+CF     ← 基本块 + br/condbr (拍平!)
+ ↓ ISel
+LIR    ← AArch64 指令
+</pre>
+</div>
+</div>
+</div>
+</div>
+
+<div class="s">
+<h2>3. 渐进式 Pipeline（48 Pass 完整编排）</h2>
+<pre style="font-size:0.75em;background:#f5f5f5;padding:10px;border-radius:8px;line-height:1.55">
+<span style="color:#888">// pipeline.cpp</span>
+
+<span style="color:#888">// ── 阶段① HIR：结构化控制流 ──</span>
+schedule("hir",       {EarlyConstFold, TailCallElim});
+<span style="color:#888">// HIR → LoopDialect: while→for</span>
+schedule("raise",     {RaiseToFor});
+
+<span style="color:#888">// ── 阶段② LoopDialect：显式循环 —— 主力优化区 ──</span>
+schedule("init",      {Mem2Reg});
+schedule("scalar",    {SCCP, SimplifyCFG, ADCE});
+schedule("global",    {GVN, GCM});
+schedule("local",     {InstCombine, DSE, CopyProp, IRRewrite});
+schedule("rewrite",   {BitIdiom, MulDivOpt, SynthConstArray, RepeatedReduc});
+schedule("func",      {GlobalOpt, Inline});
+schedule("vrp",       {ValueRangeProp});
+schedule("licm",      {LICM});
+schedule("iv",        {IndVarSimplify, LSR});
+schedule("unroll",    {LoopUnroll, MemIdiom});
+schedule("fusion",    {LoopFusion});
+<span style="color:#888">// ★ 循环交换/分块在显式ForOp上直接操作</span>
+schedule("xchg",      {LoopInterchange, LoopTiling});
+<span style="color:#888">// ★ 软件流水 for A53 in-order</span>
+schedule("swp",       {SoftwarePipeline});
+
+<span style="color:#888">// ── 阶段③ AffineDialect：仿射分析 ──</span>
+<span style="color:#888">// Loop → Affine: GEP→AffineLoad/Store</span>
+schedule("affine-grp",{LowerGEPToAffine});
+schedule("affine-dep",{DependenceAnalysis});
+<span style="color:#888">// 依赖验证后的精确分块</span>
+schedule("affine-tile",{AffineTiling});
+<span style="color:#888">// 仿射步长已知 → 向量化更精确</span>
+schedule("affine-vec",{AffineVectorize});
+
+<span style="color:#888">// ── 阶段④ SCFDialect：结构化→平坦 ──</span>
+<span style="color:#888">// Affine → SCF</span>
+schedule("scf-in",    {LowerAffineToSCF});
+<span style="color:#888">// 拍平前做分支消除（scf.if → csel）</span>
+schedule("scf-if",    {IfConversion});
+schedule("scf-clean", {SimplifySCF, ADCE});
+<span style="color:#888">// SCF → CF（最终拍平）</span>
+schedule("cf-lower",  {LowerSCFToCF});
+schedule("cf-clean",  {SimplifyCFG, TailMerging, ADCE});
+schedule("cf-glob",   {GlobalOpt});
+
+<span style="color:#888">// ── 阶段⑤ LIR：AArch64 硬件优化 ──</span>
+<span style="color:#888">// 指令选择</span>
+schedule("isel",      {ISel});
+<span style="color:#888">// 平坦CFG上的分支→csel</span>
+schedule("ifconv",    {IfConversion});
+<span style="color:#888">// A53 硬件优化</span>
+schedule("addr",      {AddressMode});
+schedule("lsopt",     {LoadStoreOpt});
+schedule("ra",        {RegAlloc});
+schedule("sched",     {PostRASched});
+schedule("align",     {AlignOpt});
+schedule("pref",      {Prefetch});
+schedule("layout",    {BlockLayout});
+schedule("peep",      {Peephole});
+schedule("proepi",    {ProEpilogue});
+schedule("emit",      {AsmEmit, FinalVerify});
+</pre>
+</div>
+
+<div class="s">
+<h2>4. 每个 Dialect 做什么（核心 Pass 详解）</h2>
+
+<h3 style="font-size:0.9em;margin:8px 0 4px;color:#1565c0">Level 3 LoopDialect（19 Pass）</h3>
+<div class="t3">
+
+<div class="cd" style="border-left-color:#8e44ad"><h4>Mem2Reg</h4><div class="d">Alloca→SSA Phi。Cytron算法。进入SSA。</div></div>
+<div class="cd" style="border-left-color:#8e44ad"><h4>SCCP</h4><div class="d">条件常量传播。Wegman-Zadeck。</div></div>
+<div class="cd" style="border-left-color:#8e44ad"><h4>GVN</h4><div class="d">全局值编号。哈希式。支配树驱动。</div></div>
+<div class="cd" style="border-left-color:#8e44ad"><h4>GCM</h4><div class="d">全局代码移动。最浅循环/最深支配。</div></div>
+<div class="cd" style="border-left-color:#8e44ad"><h4>InstCombine</h4><div class="d">代数化简+移位乘除+MADD识别。</div></div>
+<div class="cd" style="border-left-color:#8e44ad"><h4>DSE</h4><div class="d">死存储消除。</div></div>
+<div class="cd" style="border-left-color:#8e44ad"><h4>CopyProp</h4><div class="d">复制传播。</div></div>
+<div class="cd" style="border-left-color:#8e44ad"><h4>IRRewrite</h4><div class="d">代数重写。negneg→x等。</div></div>
+<div class="cd" style="border-left-color:#8e44ad"><h4>SimplifySCF</h4><div class="d">空if消除+常量化+空for消除。</div></div>
+<div class="cd" style="border-left-color:#c62828"><h4>BitIdiom 🌟</h4><div class="d">位运算仿真→and/eor/mvn。SysY特有！GCC做不了。</div><div class="b">crc 3-10x</div></div>
+<div class="cd" style="border-left-color:#8e44ad"><h4>MulDivOpt</h4><div class="d">Magic Number常数除法全覆盖。</div><div class="b">fft, conv2d, h-1</div></div>
+<div class="cd" style="border-left-color:#8e44ad"><h4>SynthConstArray</h4><div class="d">循环常量表→静态全局。</div><div class="b">huffman, crypto</div></div>
+<div class="cd" style="border-left-color:#8e44ad"><h4>ValueRangeProp</h4><div class="d">整数范围推导。边界检查消除。</div></div>
+<div class="cd" style="border-left-color:#8e44ad"><h4>Inline</h4><div class="d">成本模型内联。</div><div class="b">fft 5-10x</div></div>
+<div class="cd" style="border-left-color:#8e44ad"><h4>LICM</h4><div class="d">循环不变外提。显式For下O(1)。</div></div>
+<div class="cd" style="border-left-color:#8e44ad"><h4>IndVarSimplify</h4><div class="d">归纳变量规范step→1。</div></div>
+<div class="cd" style="border-left-color:#8e44ad"><h4>LSR</h4><div class="d">循环强度削减。GEP→Phi+step。</div></div>
+<div class="cd" style="border-left-color:#8e44ad"><h4>LoopUnroll</h4><div class="d">决策引擎驱动展开。</div><div class="b">conv2d, crypto</div></div>
+<div class="cd" style="border-left-color:#8e44ad"><h4>MemIdiom</h4><div class="d">memset/memcpy→NEON。</div></div>
+<div class="cd" style="border-left-color:#c62828"><h4>LoopFusion</h4><div class="d">相同边界循环融合。ForOp显式step判断。</div></div>
+<div class="cd" style="border-left-color:#c62828"><h4>LoopInterchange</h4><div class="d">循环嵌套顺序交换。直接操作ForOp层次。</div><div class="b">矩阵 4-8x</div></div>
+<div class="cd" style="border-left-color:#c62828"><h4>LoopTiling</h4><div class="d">循环分块32x32。A53 L1 32KB。</div><div class="b">矩阵/sl 2-4x</div></div>
+<div class="cd" style="border-left-color:#c62828"><h4>SWPipeline</h4><div class="d">软件流水。in-order CPU关键。</div></div>
+
+</div>
+
+<h3 style="font-size:0.9em;margin:8px 0 4px;color:#2ecc71">Level 4 AffineDialect（3 Pass）</h3>
+<div class="t3">
+<div class="cd" style="border-left-color:#2ecc71"><h4>DependenceAnalysis</h4><div class="d">仿射下标GCD测试。精确判断RAW/WAW/WAR。为分块/交换合法性提供数学保证。</div></div>
+<div class="cd" style="border-left-color:#2ecc71"><h4>AffineTiling</h4><div class="d">基于依赖分析验证的精确分块。比Loop层启发式分块更安全（不会破坏依赖）。</div></div>
+<div class="cd" style="border-left-color:#2ecc71"><h4>AffineVectorize</h4><div class="d">步长已知→确定连续访问→安全向量化。确定stride-1的循环直接生成NEON代码。</div></div>
+</div>
+
+<h3 style="font-size:0.9em;margin:8px 0 4px;color:#9b59b6">Level 5 SCF→CF（6 Pass）</h3>
+<div class="t3">
+<div class="cd" style="border-left-color:#9b59b6"><h4>LowerAffineToSCF</h4><div class="d">Affine→SCF。仿射语义去掉。保留结构化的scf.for/scf.if。</div></div>
+<div class="cd" style="border-left-color:#9b59b6"><h4>IfConversion</h4><div class="d">scf.if→csel。在结构化if上做只需要替换操作。</div></div>
+<div class="cd" style="border-left-color:#9b59b6"><h4>SimplifySCF</h4><div class="d">SCF级简化。常量化if。空for消除。</div></div>
+<div class="cd" style="border-left-color:#9b59b6"><h4>ADCE</h4><div class="d">积极死代码消除。</div></div>
+<div class="cd" style="border-left-color:#c62828"><h4>LowerSCFToCF ★</h4><div class="d">SCF→CF（最终拍平）。scf.for→header/body/latch基本块。scf.if→condbr+2分支。</div></div>
+<div class="cd" style="border-left-color:#9b59b6"><h4>SimplifyCFG</h4><div class="d">平坦CFG 10种简化。</div></div>
+</div>
+
+<h3 style="font-size:0.9em;margin:8px 0 4px;color:#c62828">Level 6 LIR AArch64（12 Pass）</h3>
+<div class="t3">
+<div class="cd" style="border-left-color:#c62828"><h4>ISel</h4><div class="d">MIR→ArmInstr。15算术/8分支/9浮点映射。MADD融合。</div></div>
+<div class="cd" style="border-left-color:#c62828"><h4>RegAlloc</h4><div class="d">线性扫描+循环权重。17GPR+16FPR。</div><div class="b">+30-50%</div></div>
+<div class="cd" style="border-left-color:#c62828"><h4>PostRASched</h4><div class="d">A53感知调度。ldr提前+双发射。</div></div>
+<div class="cd" style="border-left-color:#c62828"><h4>AddressMode</h4><div class="d">寻址模式：base+imm/reg/prepost-index。</div></div>
+<div class="cd" style="border-left-color:#c62828"><h4>LoadStoreOpt</h4><div class="d">ldp/stp合并+load-hit-store。</div><div class="b">5-15%</div></div>
+<div class="cd" style="border-left-color:#c62828"><h4>AlignOpt</h4><div class="d">循环16B对齐。Cortex-A53取指优化。</div></div>
+<div class="cd" style="border-left-color:#c62828"><h4>Prefetch</h4><div class="d">软件prfm。A53无硬件预取。</div><div class="b">sl/transpose 2-4x</div></div>
+<div class="cd" style="border-left-color:#c62828"><h4>BlockLayout</h4><div class="d">热路径布局。静态预测优化。</div></div>
+<div class="cd" style="border-left-color:#c62828"><h4>Peephole</h4><div class="d">10类规则：mov/CBZ/LDP/MADD/Shift/Imm/CSEL/Flag/ADRP/PostIdx。</div></div>
+<div class="cd" style="border-left-color:#c62828"><h4>ProEpilogue</h4><div class="d">3模式prologue/epilogue。</div></div>
+<div class="cd" style="border-left-color:#c62828"><h4>AsmEmit</h4><div class="d">汇编发射。</div></div>
+<div class="cd" style="border-left-color:#c62828"><h4>FinalVerify</h4><div class="d">IR验证。terminator/类型/Phi/use-def。</div></div>
+</div>
+</div>
+
+<div class="s">
+<h2>5. MLIR vs LLVM 风格对比</h2>
+<div class="t2">
+<div>
+<div class="cd" style="border-left-color:#f39c12">
+<h4 style="color:#f39c12">❌ LLVM 风格（之前）</h4>
+<div class="d">
+• FlattenCFG 是第 3 步（在最前面）<br>
+• 循环优化前要先 LoopInfo 重建<br>
+• LoopInterchange 要反推嵌套再重建<br>
+• LoopTiling 要拆基本块+重连分支<br>
+• 数组访问用 GEP，丢失维度<br>
+• 依赖分析只能靠别名试探<br>
+• 与你现有代码结构一致
+</div>
+</div>
+</div>
+<div>
+<div class="cd" style="border-left-color:#1565c0">
+<h4 style="color:#1565c0">✅ MLIR 风格（现在）</h4>
+<div class="d">
+• FlattenCFG 在 SCF→CF 阶段（倒数第 3 步）<br>
+• 循环在 ForOp 上直接做（不需要重建）<br>
+• LoopInterchange = 交换 ForOp 嵌套位置<br>
+• LoopTiling = 直接拆分 ForOp 的边界<br>
+• 数组在 AffineDialect 保留完整维度<br>
+• 依赖分析是 GCD/强分离（数学运算）<br>
+• 需要新增 3 个 IR 定义 + 4 个 Lowering Pass
+</div>
+</div>
+</div>
+</div>
+<div class="hl">
+<h4>实战对比：LoopTiling 在两个风格下的实现</h4>
+<div class="t2">
+<div>
+<pre style="font-size:0.75em;background:#f5f5f5;padding:8px;border-radius:4px;margin:4px 0">
+<b>LLVM 风格：~300 行</b>
+1. LoopInfo 重建循环结构
+2. 找到 header/latch/exit 块
+3. 检查依赖合法性（别名分析）
+4. 创建新的 header/latch/exit
+5. 拆分 Phi 节点
+6. 重定向所有分支
+7. 更新 DominatorTree
+8. 插入外层循环的控制流
+</pre>
+</div>
+<div>
+<pre style="font-size:0.75em;background:#f5f5f5;padding:8px;border-radius:4px;margin:4px 0">
+<b>MLIR 风格：~30 行</b>
+1. ForOp 本身就是循环结构
+2. 读取 iv/lb/ub/step
+3. Ti = (ub - lb + step - 1) / step / tileSize
+4. 创建外层 ForOp(iv_t, Ti×tileSize)
+5. 创建内层 ForOp(iv, tileSize)
+6. 完成。
+
+不需要碰任何分支/Phi/Dominator
+</div>
+</div>
+</div>
+</div>
+
+<div class="s">
+<h2>6. Cortex-A53 硬件优化对照</h2>
+<div class="tw">
+<table class="tb">
+  <tr><th>A53 特性</th><th>优化 Pass</th><th>具体策略</th></tr>
+  <tr><td>8级 in-order 双发射</td><td>PostRASched</td><td>ldr 提前3-4周期发射。相邻指令不能冲突（双发射限制）。</td></tr>
+  <tr><td>L1 32KB</td><td>LoopTiling (32x32)</td><td>矩阵乘分块 32x32（正好 4096 int = 16KB×2=两个矩阵在L1内）。</td></tr>
+  <tr><td>L1 32KB</td><td>LoopInterchange</td><td>i-k-j 顺序使内层 j 连续访存。L1 命中率从 20%→95%。</td></tr>
+  <tr><td>无硬件预取</td><td>Prefetch</td><td>prfm pldl1keep 指令。stride 检测后提前 N 次迭代加载。sl 3D模板+transpose关键。</td></tr>
+  <tr><td>分支预测器≤4条</td><td>IfConversion</td><td>if-else→csel/cset。分支消除。多条件链→ccmp。A53 分支预测失败代价 12+周期。</td></tr>
+  <tr><td>静态预测(后向=取)</td><td>BlockLayout</td><td>循环回边 fall-through（不跳转）。冷代码移出。异常路径下沉。</td></tr>
+  <tr><td>ldp/stp = 1条指令</td><td>LoadStoreOpt</td><td>相邻地址的 ldr/str 对 → ldp/stp。节省1条指令+1周期+取指带宽。</td></tr>
+  <tr><td>in-order不能动态重排</td><td>SoftwarePipeline</td><td>prolog→kernel→epilog 模调度。隐藏 ldr、mul、div 延迟。</td></tr>
+  <tr><td>NEON 128bit</td><td>AffineVectorize</td><td>VF=4。4×int32 或 4×float32。stride-1 连续访问检测。</td></tr>
+  <tr><td>取指宽度 16B</td><td>AlignOpt</td><td>循环头 .p2align 4。减少取指缓冲刷新。</td></tr>
+  <tr><td>17 GPR + 16 FPR</td><td>RegAlloc</td><td>线性扫描优先使用 caller-saved(0-15)。长生命期用 callee-saved(19-28)。</td></tr>
+</table>
+</div>
+</div>
+
+</body>
+</html>

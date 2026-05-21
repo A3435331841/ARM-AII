@@ -1,0 +1,75 @@
+{
+  "config": {
+    "repeat": 1,
+    "modes": [
+      "ours",
+      "o2",
+      "o3"
+    ],
+    "compiler_args": [
+      "-O1"
+    ],
+    "timeout": 60,
+    "cases": [
+      "/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-1-01.sy",
+      "/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-1-02.sy",
+      "/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-1-03.sy"
+    ],
+    "baseline_dir": ""
+  },
+  "scoreboard_summary": {
+    "case_count": 3,
+    "scored_vs_o2": 0,
+    "scored_vs_o3": 0,
+    "average_score_vs_o2": null,
+    "average_score_vs_o3": null,
+    "hotspots": []
+  },
+  "scoreboard_rows": [
+    {
+      "case": "h-1-01",
+      "ours_mode": "O1",
+      "ours_mean_ms": 59322.71638499515,
+      "o2_mean_ms": 25252.347562003706,
+      "o3_mean_ms": 25521.048647999123,
+      "ours_ok": false,
+      "o2_ok": true,
+      "o3_ok": true,
+      "ours_asm": "",
+      "o2_asm": "",
+      "o3_asm": "",
+      "baseline_source": "",
+      "worst_gap_ms": 0.0
+    },
+    {
+      "case": "h-1-02",
+      "ours_mode": "O1",
+      "ours_mean_ms": 5578.755524998996,
+      "o2_mean_ms": 2338.0656340013957,
+      "o3_mean_ms": 2290.9270039963303,
+      "ours_ok": false,
+      "o2_ok": true,
+      "o3_ok": true,
+      "ours_asm": "",
+      "o2_asm": "",
+      "o3_asm": "",
+      "baseline_source": "",
+      "worst_gap_ms": 0.0
+    },
+    {
+      "case": "h-1-03",
+      "ours_mode": "O1",
+      "ours_mean_ms": 27150.817032001214,
+      "o2_mean_ms": 10506.544547002704,
+      "o3_mean_ms": 10651.340566000727,
+      "ours_ok": false,
+      "o2_ok": true,
+      "o3_ok": true,
+      "ours_asm": "",
+      "o2_asm": "",
+      "o3_asm": "",
+      "baseline_source": "",
+      "worst_gap_ms": 0.0
+    }
+  ]
+}

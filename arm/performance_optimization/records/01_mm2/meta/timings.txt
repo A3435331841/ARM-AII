@@ -1,0 +1,6 @@
+case=01_mm2
+sycc_O1_ms=18291.734
+gcc_O2_ms=7063.904
+gcc_O3_ms=4547.691
+score_vs_gcc_O2=38.62
+stage_status=continue_optimization

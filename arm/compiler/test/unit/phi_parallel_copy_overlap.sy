@@ -1,0 +1,20 @@
+const int N = 1024;
+
+int A[N][N];
+
+int main() {
+    int n = getint();
+    int ans = 0;
+    int i = 0;
+    while (i < n) {
+        int j = 0;
+        while (j < n) {
+            ans = ans + A[i][j];
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    putint(ans);
+    putch(10);
+    return 0;
+}

@@ -1,0 +1,13 @@
+case,case_name,mode,mode_key,compile_ms,link_ms,run_ms,repeat,returncode,ok,status,asm_path,asm_artifact_path,raw_run_ms,stderr
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/01_mm1.sy,01_mm1,O1,ours,36.27708799831453,51.008114001888316,40435.8794740001,1,0,True,ok,/tmp/tmppf1c7qzx/01_mm1_ours.s,,[40435.879],
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/01_mm1.sy,01_mm1,O2,o2,142.4129279985209,53.43880899818032,5536.869519000902,1,0,True,ok,/tmp/tmppf1c7qzx/01_mm1_o2.s,,[5536.87],
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/01_mm1.sy,01_mm1,O3,o3,106.41038799803937,47.04911100270692,4922.062724002899,1,0,True,ok,/tmp/tmppf1c7qzx/01_mm1_o3.s,,[4922.063],
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/transpose0.sy,transpose0,O1,ours,27.115921999211423,44.534964003105415,11696.228996999707,1,0,True,ok,/tmp/tmppf1c7qzx/transpose0_ours.s,,[11696.229],
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/transpose0.sy,transpose0,O2,o2,98.16316900105448,47.205104001477594,1352.44767200129,1,0,True,ok,/tmp/tmppf1c7qzx/transpose0_o2.s,,[1352.448],
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/transpose0.sy,transpose0,O3,o3,149.5774490031181,60.877361000166275,869.0403440014052,1,0,True,ok,/tmp/tmppf1c7qzx/transpose0_o3.s,,[869.04],
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/sl1.sy,sl1,O1,ours,29.64296499703778,51.399445001152344,27244.75383999743,1,0,True,ok,/tmp/tmppf1c7qzx/sl1_ours.s,,[27244.754],
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/sl1.sy,sl1,O2,o2,232.88574000252993,51.06022299878532,2211.741159997473,1,0,True,ok,/tmp/tmppf1c7qzx/sl1_o2.s,,[2211.741],
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/sl1.sy,sl1,O3,o3,100.09399299815414,46.228087001509266,1946.4840929977072,1,0,True,ok,/tmp/tmppf1c7qzx/sl1_o3.s,,[1946.484],
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-5-01.sy,h-5-01,O1,ours,30.082717999903252,49.25267900034669,30922.46530400007,1,0,True,ok,/tmp/tmppf1c7qzx/h-5-01_ours.s,,[30922.465],
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-5-01.sy,h-5-01,O2,o2,97.94046999741113,46.94355999890831,8295.789203999448,1,0,True,ok,/tmp/tmppf1c7qzx/h-5-01_o2.s,,[8295.789],
+/mnt/c/Users/34353/Desktop/arm_xjx/测试样例/performance/h-5-01.sy,h-5-01,O3,o3,112.74692900042282,45.3597699997772,9815.400561001297,1,0,True,ok,/tmp/tmppf1c7qzx/h-5-01_o3.s,,[9815.401],

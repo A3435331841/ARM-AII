@@ -1,0 +1,10 @@
+work_class=01_mm
+family=dense_linear_algebra
+case_name=01_mm1
+source_sy=测试样例/performance/01_mm1.sy
+sycc_release=/tmp/sycc-release/compiler
+gcc_reference=aarch64-linux-gnu-gcc
+sycc_func=timeout 120 /tmp/sycc-release/compiler -S -o /mnt/c/Users/34353/Desktop/complier/arm/performance_optimization/records/01_mm1/asm/sycc_func.s /mnt/c/Users/34353/Desktop/complier/arm/测试样例/performance/01_mm1.sy
+sycc_O1=timeout 120 /tmp/sycc-release/compiler -S -O1 -o /mnt/c/Users/34353/Desktop/complier/arm/performance_optimization/records/01_mm1/asm/sycc_O1.s /mnt/c/Users/34353/Desktop/complier/arm/测试样例/performance/01_mm1.sy
+gcc_O2=timeout 120 aarch64-linux-gnu-gcc -S -O2 -I /mnt/c/Users/34353/Desktop/complier/arm/compiler/runtime /mnt/c/Users/34353/Desktop/complier/arm/performance_optimization/records/01_mm1/source.c -o /mnt/c/Users/34353/Desktop/complier/arm/performance_optimization/records/01_mm1/asm/gcc_O2.s
+gcc_O3=timeout 120 aarch64-linux-gnu-gcc -S -O3 -I /mnt/c/Users/34353/Desktop/complier/arm/compiler/runtime /mnt/c/Users/34353/Desktop/complier/arm/performance_optimization/records/01_mm1/source.c -o /mnt/c/Users/34353/Desktop/complier/arm/performance_optimization/records/01_mm1/asm/gcc_O3.s

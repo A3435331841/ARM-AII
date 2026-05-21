@@ -1,0 +1,4 @@
+/mnt/c/Users/34353/Desktop/arm_136/arm/build-local/CMakeFiles/compiler.dir
+/mnt/c/Users/34353/Desktop/arm_136/arm/build-local/CMakeFiles/sysy_runtime.dir
+/mnt/c/Users/34353/Desktop/arm_136/arm/build-local/CMakeFiles/edit_cache.dir
+/mnt/c/Users/34353/Desktop/arm_136/arm/build-local/CMakeFiles/rebuild_cache.dir

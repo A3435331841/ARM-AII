@@ -1,0 +1,88 @@
+{
+  "config": {
+    "repeat": 1,
+    "modes": [
+      "ours"
+    ],
+    "compiler_args": [
+      "-O1"
+    ],
+    "timeout": 60,
+    "cases": [
+      "/mnt/c/users/34353/desktop/arm_xjx/测试样例/performance/crypto-1.sy",
+      "/mnt/c/users/34353/desktop/arm_xjx/测试样例/performance/crc1.sy"
+    ],
+    "baseline_dir": "/mnt/c/users/34353/desktop/arm_xjx/benchmarks/latest"
+  },
+  "scoreboard_summary": {
+    "case_count": 2,
+    "scored_vs_o2": 2,
+    "scored_vs_o3": 2,
+    "average_score_vs_o2": 58.047859993645076,
+    "average_score_vs_o3": 59.633379337133476,
+    "hotspots": [
+      {
+        "case": "crypto-1",
+        "ours_mean_ms": 459.39536899822997,
+        "o2_mean_ms": 127.31807280142675,
+        "o3_mean_ms": 146.1416004014609,
+        "score_vs_o2": 27.714269971649912,
+        "score_vs_o3": 31.811726948867864,
+        "gap_vs_o2_ms": 332.0772961968032,
+        "gap_vs_o3_ms": 313.2537685967691,
+        "worst_gap_ms": 332.0772961968032
+      },
+      {
+        "case": "crc1",
+        "ours_mean_ms": 33.631373997195624,
+        "o2_mean_ms": 29.72389599890448,
+        "o3_mean_ms": 29.41232879893505,
+        "score_vs_o2": 88.38145001564024,
+        "score_vs_o3": 87.45503172539908,
+        "gap_vs_o2_ms": 3.9074779982911423,
+        "gap_vs_o3_ms": 4.219045198260574,
+        "worst_gap_ms": 4.219045198260574
+      }
+    ]
+  },
+  "scoreboard_rows": [
+    {
+      "case": "crc1",
+      "ours_mode": "O1",
+      "ours_mean_ms": 33.631373997195624,
+      "o2_mean_ms": 29.72389599890448,
+      "o3_mean_ms": 29.41232879893505,
+      "ours_ok": true,
+      "o2_ok": true,
+      "o3_ok": true,
+      "ours_asm": "",
+      "o2_asm": "../benchmarks/latest/asm/o2/crc1.s",
+      "o3_asm": "../benchmarks/latest/asm/o3/crc1.s",
+      "baseline_source": "/mnt/c/users/34353/desktop/arm_xjx/benchmarks/latest",
+      "worst_gap_ms": 4.219045198260574,
+      "score_vs_o2": 88.38145001564024,
+      "score_vs_o3": 87.45503172539908,
+      "gap_vs_o2_ms": 3.9074779982911423,
+      "gap_vs_o3_ms": 4.219045198260574
+    },
+    {
+      "case": "crypto-1",
+      "ours_mode": "O1",
+      "ours_mean_ms": 459.39536899822997,
+      "o2_mean_ms": 127.31807280142675,
+      "o3_mean_ms": 146.1416004014609,
+      "ours_ok": true,
+      "o2_ok": true,
+      "o3_ok": true,
+      "ours_asm": "",
+      "o2_asm": "../benchmarks/latest/asm/o2/crypto-1.s",
+      "o3_asm": "../benchmarks/latest/asm/o3/crypto-1.s",
+      "baseline_source": "/mnt/c/users/34353/desktop/arm_xjx/benchmarks/latest",
+      "worst_gap_ms": 332.0772961968032,
+      "score_vs_o2": 27.714269971649912,
+      "score_vs_o3": 31.811726948867864,
+      "gap_vs_o2_ms": 332.0772961968032,
+      "gap_vs_o3_ms": 313.2537685967691
+    }
+  ]
+}
